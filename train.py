@@ -83,6 +83,7 @@ def tune_hyperparams(
             "MlpPolicy",
             env,
             verbose=0,
+            device="cpu",
             **params,
         )
 
@@ -136,6 +137,7 @@ def train_model(
         "MlpPolicy",
         env,
         verbose=1,
+        device="cpu",
         **hyperparams,
     )
     model.set_logger(configure(log_dir, ["stdout", "csv"]))

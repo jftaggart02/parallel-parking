@@ -3,17 +3,7 @@ import math
 import numpy as np
 from env import ParkingEnv, CarParams, EnvironmentParams
 from shapely.geometry import Polygon, Point
-
-
-def make_rectangle(bottom_left: Point, top_right: Point) -> Polygon:
-    return Polygon(
-        [
-            (bottom_left.x, bottom_left.y),
-            (top_right.x, bottom_left.y),
-            (top_right.x, top_right.y),
-            (bottom_left.x, top_right.y),
-        ]
-    )
+from utils import make_rectangle
 
 
 def configure_test_env() -> ParkingEnv:
