@@ -284,8 +284,23 @@ def closest_intersection_distance(
     return float(np.min(dists))
 
 
+def clamp(x: float, lo: float, hi: float) -> float:
+    """Clamp x to the inclusive range [lo, hi]."""
+    return max(lo, min(x, hi))
+
+
+def normalize_angle(theta: float) -> float:
+    """Normalize angle to the range [-pi, pi]."""
+    return math.atan2(math.sin(theta), math.cos(theta))
+
+
 def compute_state_update(
-    state: np.ndarray, wheel_base: float, action: np.ndarray, timestep: float
+    state: np.ndarray,
+    wheel_base: float,
+    action: np.ndarray,
+    timestep: float,
+    speed_range: tuple[float, float],
+    max_steering_angle: float,
 ) -> np.ndarray:
     """Compute the next state of the car using a kinematic bicycle model.
 
@@ -305,13 +320,23 @@ def compute_state_update(
         np.ndarray
             The next state of the car (x, y, orientation, linear velocity, steering angle)
     """
+    # Calculate state derivatives
     state_derivative = np.array([0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)
     state_derivative[0] = state[3] * math.cos(state[2])
     state_derivative[1] = state[3] * math.sin(state[2])
     state_derivative[2] = state[3] / wheel_base * math.tan(state[4])
     state_derivative[3] = action[0]
     state_derivative[4] = action[1]
-    return state + state_derivative * timestep
+
+    # Update state
+    next_state = state + state_derivative * timestep
+
+    # Clamp values and wrap angles
+    next_state[2] = normalize_angle(next_state[2])
+    next_state[3] = clamp(next_state[3], speed_range[0], speed_range[1])
+    next_state[4] = clamp(next_state[4], -max_steering_angle, max_steering_angle)
+
+    return next_state
 
 
 def compute_lidar_measurements(
@@ -567,6 +592,8 @@ class ParkingEnv(gym.Env):
             ),
             action=action,
             timestep=self._timestep,
+            speed_range=self._car_params.speed_range,
+            max_steering_angle=self._car_params.max_steering_angle,
         )
 
         # Next, update the LIDAR measurements
