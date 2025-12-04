@@ -81,6 +81,57 @@ class EnvironmentParams:
     orient_tolerance: float
 
 
+def get_car_polygon(
+    position: Point, orientation: float, car_params: CarParams
+) -> Polygon:
+    """Get the Shapely Polygon representing the car's current position and orientation.
+
+    Args
+    ----
+        position: Point
+            Position of the rear axle of the car
+        orientation: float
+            Orientation of the car in radians wrt the positive x-axis
+        car_params: CarParams
+            Physical parameters of the car
+
+    Returns
+    -------
+        Polygon
+            Shapely Polygon of the car
+    """
+
+    # Calculate the center of the car based on the rear axle position and orientation
+    car_center_x = position.x + car_params.rear_axle_offset * math.cos(orientation)
+    car_center_y = position.y + car_params.rear_axle_offset * math.sin(orientation)
+
+    # Define the corners of the car relative to its center
+    half_length = car_params.length / 2
+    half_width = car_params.width / 2
+    corners = [
+        Point(-half_length, -half_width),
+        Point(half_length, -half_width),
+        Point(half_length, half_width),
+        Point(-half_length, half_width),
+    ]
+
+    # Rotate and translate the corners to the car's current position and orientation
+    rotated_corners = [
+        rotate(
+            translate(
+                corner,
+                xoff=car_center_x,
+                yoff=car_center_y,
+            ),
+            orientation,
+            origin=Point(0, 0),
+        )
+        for corner in corners
+    ]
+
+    return Polygon(rotated_corners)
+
+
 class ParkingEnv(gym.Env):
     """A car parking environment for reinforcement learning."""
 
