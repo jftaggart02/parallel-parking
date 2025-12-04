@@ -8,6 +8,7 @@ from shapely.geometry import Point, Polygon, LineString, MultiPoint, GeometryCol
 from shapely.affinity import translate, rotate
 import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon as MplPolygon
+from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 
 
 @dataclass
@@ -502,6 +503,7 @@ class ParkingEnv(gym.Env):
         self,
         car_params: CarParams,
         env_params: EnvironmentParams,
+        render_mode: str | None = None,
     ):
         """Initialize the parallel parking environment.
 
@@ -514,6 +516,8 @@ class ParkingEnv(gym.Env):
         """
 
         super().__init__()
+
+        self.render_mode = render_mode
 
         # Store parameters
         self._car_params = car_params
@@ -575,6 +579,11 @@ class ParkingEnv(gym.Env):
             high=np.array([car_params.accel_range[1], car_params.max_steering_rate]),
             dtype=np.float32,
         )
+
+        # Matplotlib caching for render
+        self._fig: plt.Figure | None = None
+        self._ax: plt.Axes | None = None
+        self._canvas: FigureCanvas | None = None
 
     def _get_obs(self) -> np.ndarray:
         """Get the current observation of the environment.
@@ -742,21 +751,45 @@ class ParkingEnv(gym.Env):
     def render(self) -> None:
         """Render the environment."""
 
+        if self.render_mode is None:
+            raise RuntimeError("Render mode not set for environment.")
+
+        # lazy-create figure/axes and Agg canvas
+        if self._fig is None or self._ax is None:
+            self._fig, self._ax = plt.subplots(figsize=(6, 6))
+            self._canvas = FigureCanvas(self._fig)
+
+        ax = self._ax
+        ax.clear()
+
+        # Draw environment and obstacles
+        plot_polygon(ax, self._env_boundary, facecolor="none", edgecolor="black")
+        for obs in self._obstacles:
+            plot_polygon(ax, obs, facecolor="lightgray", edgecolor="gray")
+        car_polygon = get_car_polygon(
+            x=self._state[0],
+            y=self._state[1],
+            orientation=self._state[2],
+            length=self._car_params.length,
+            width=self._car_params.width,
+            rear_axle_offset=self._car_params.rear_axle_offset,
+        )
+        plot_polygon(ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6)
+        ax.set_aspect("equal", "box")
+
         if self.render_mode == "human":
-            _, ax = plt.subplots()
-            plot_polygon(ax, self._env_boundary, facecolor="none", edgecolor="black")
-            for obs in self._obstacles:
-                plot_polygon(ax, obs, facecolor="lightgray", edgecolor="gray")
-            car_polygon = get_car_polygon(
-                x=self._state[0],
-                y=self._state[1],
-                orientation=self._state[2],
-                length=self._car_params.length,
-                width=self._car_params.width,
-                rear_axle_offset=self._car_params.rear_axle_offset,
-            )
-            plot_polygon(
-                ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6
-            )
-            ax.set_aspect("equal", "box")
-            plt.show()
+            # show non-blocking interactive window (use plt.pause to let the GUI update)
+            self._fig.canvas.draw()
+            plt.show(block=False)
+            plt.pause(0.001)
+            return None
+        elif self.render_mode == "rgb_array":
+            # draw to Agg and return uint8 HxWx3 image
+            assert self._canvas is not None
+            self._canvas.draw()
+            w, h = self._fig.canvas.get_width_height()
+            buf = np.frombuffer(self._canvas.tostring_rgb(), dtype=np.uint8)
+            buf = buf.reshape((h, w, 3))
+            return buf
+        else:
+            raise ValueError(f"Unsupported render_mode: {self.render_mode}")
