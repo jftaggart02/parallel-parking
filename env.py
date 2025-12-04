@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import math
+import random
 
 import gymnasium as gym
 import numpy as np
@@ -260,4 +261,42 @@ class ParkingEnv(gym.Env):
         """
         super().reset(seed=seed)
 
-        raise NotImplementedError
+        if self.np_random is None:
+            raise RuntimeError("Random number generator not initialized")
+
+        # Start by setting state to zeros and lidar measurements to max range
+        self._state = np.zeros(5, dtype=np.float32)
+        self._lidar_meas = np.full(
+            self._car_params.num_lidar_meas,
+            self._car_params.lidar_range,
+            dtype=np.float32,
+        )
+
+        # Sample a valid initial pose for the car within the environment boundaries and not colliding with obstacles
+        minx, miny, maxx, maxy = self._env_boundary.bounds
+        pad = min(self._car_params.length, self._car_params.width) / 2
+        minx += pad
+        maxx -= pad
+        miny += pad
+        maxy -= pad
+        NUM_TRIES = 1000
+        for _ in range(NUM_TRIES):
+            x = self.np_random.uniform(minx, maxx)
+            y = self.np_random.uniform(miny, maxy)
+            theta = self.np_random.uniform(-math.pi, math.pi)
+            car_polygon = get_car_polygon(
+                position=Point(x, y), orientation=theta, car_params=self._car_params
+            )
+            if car_polygon.within(self._env_boundary) and not any(
+                car_polygon.intersects(o) for o in self._obstacles
+            ):
+                self._state[0] = x
+                self._state[1] = y
+                self._state[2] = theta
+                break
+        else:
+            raise RuntimeError(
+                f"Failed to sample a valid initial pose after {NUM_TRIES} attempts"
+            )
+
+        return self._get_obs(), self._get_info()
