@@ -82,7 +82,8 @@ class EnvironmentParams:
 
 
 def get_car_polygon(
-    position: Point,
+    x: float,
+    y: float,
     orientation: float,
     length: float,
     width: float,
@@ -92,8 +93,10 @@ def get_car_polygon(
 
     Args
     ----
-        position: Point
-            Position of the rear axle of the car
+        x: float
+            X position of the rear axle of the car
+        y: float
+            Y position of the rear axle of the car
         orientation: float
             Orientation of the car in radians wrt the positive x-axis
         car_params: CarParams
@@ -106,8 +109,8 @@ def get_car_polygon(
     """
 
     # Calculate the center of the car based on the rear axle position and orientation
-    car_center_x = position.x + rear_axle_offset * math.cos(orientation)
-    car_center_y = position.y + rear_axle_offset * math.sin(orientation)
+    car_center_x = x + rear_axle_offset * math.cos(orientation)
+    car_center_y = y + rear_axle_offset * math.sin(orientation)
 
     # Define the corners of the car relative to its center
     half_length = length / 2
@@ -168,6 +171,38 @@ def compute_car_center(
     return (center_x, center_y)
 
 
+def detect_collision(
+    car_polygon: Polygon, obstacles: list[Polygon], env_boundary: Polygon
+) -> bool:
+    """Detect if the car is colliding with any obstacles or outside the environment boundary.
+
+    Args
+    ----
+        car_polygon: Polygon
+            The polygon representing the car's position and orientation
+        obstacles: list[Polygon]
+            List of obstacles in the environment
+        env_boundary: Polygon
+            The boundary of the environment
+
+    Returns
+    -------
+        bool
+            True if a collision is detected, False otherwise
+    """
+
+    # Check if the car is strictly inside the environment boundary
+    if not car_polygon.within(env_boundary):
+        return True
+
+    # Check for intersection with any obstacles
+    for obstacle in obstacles:
+        if car_polygon.intersects(obstacle):
+            return True
+
+    return False
+
+
 def sample_initial_pose(
     env_boundary: Polygon,
     obstacles: list[Polygon],
@@ -213,15 +248,14 @@ def sample_initial_pose(
         y = np_random.uniform(miny, maxy)
         theta = np_random.uniform(-math.pi, math.pi)
         car_polygon = get_car_polygon(
-            position=Point(x, y),
+            x=x,
+            y=y,
             orientation=theta,
             length=length,
             width=width,
             rear_axle_offset=rear_axle_offset,
         )
-        if car_polygon.within(env_boundary) and not any(
-            car_polygon.intersects(o) for o in obstacles
-        ):
+        if not detect_collision(car_polygon, obstacles, env_boundary):
             state[0] = x
             state[1] = y
             state[2] = theta
@@ -391,6 +425,47 @@ def compute_lidar_measurements(
         lidar_meas[i] = min_distance
 
     return lidar_meas
+
+
+def calculate_reward(obs: np.ndarray, within_tolerance: bool, collision: bool) -> float:
+    """Calculate the reward based on the current observation.
+
+    Args
+    ----
+        obs: np.ndarray
+            The current observation of the environment
+        within_tolerance: bool
+            Whether the car is within the position and orientation tolerances
+        collision: bool
+            Whether a collision has occurred
+
+    Returns
+    -------
+        reward: float
+            The calculated reward
+    """
+    reward = 0.0
+
+    # penalize proportional to distance from origin
+    distance = math.hypot(obs[0], obs[1])
+    reward += -distance
+
+    # penalize proportional to difference between heading and x axis
+    orient_diff = abs(normalize_angle(obs[2]))
+    reward += -orient_diff
+
+    # Penalize for each timestep taken
+    reward += -1.0
+
+    # Bonus for being within tolerances
+    if within_tolerance:
+        reward += 100.0  # success bonus
+
+    # penalty for collisions
+    if collision:
+        reward += -100.0  # collision penalty
+
+    return reward
 
 
 class ParkingEnv(gym.Env):
@@ -606,4 +681,33 @@ class ParkingEnv(gym.Env):
             env_boundary=self._env_boundary,
         )
 
-        raise NotImplementedError("Step function not yet implemented")
+        # Next, calculate whether a collision has occurred
+        car_polygon = get_car_polygon(
+            x=self._state[0],
+            y=self._state[1],
+            orientation=self._state[2],
+            length=self._car_params.length,
+            width=self._car_params.width,
+            rear_axle_offset=self._car_params.rear_axle_offset,
+        )
+        collision = detect_collision(car_polygon, self._obstacles, self._env_boundary)
+
+        # Next, check if the car is within the position and orientation tolerances
+        obs = self._get_obs()
+        within_tolerance = (
+            math.hypot(obs[0], obs[1]) <= self._pos_tolerance
+            and abs(normalize_angle(obs[2])) <= self._orient_tolerance
+        )
+
+        # Calculate the reward
+        reward = calculate_reward(
+            obs,
+            within_tolerance,
+            collision,
+        )
+
+        # Determine if the episode has terminated
+        terminated = within_tolerance or collision
+        truncated = False
+
+        return obs, reward, terminated, truncated, self._get_info()
