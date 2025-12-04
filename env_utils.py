@@ -81,6 +81,10 @@ class EnvironmentParams:
             Position tolerance for successful parking (meters)
         orient_tolerance: float
             Orientation tolerance for successful parking (radians)
+        initial_position_bounds: Polygon | None
+            If given, ensures the car begins an episode within this region.
+        initial_orientation_bounds: tuple[float, float] | None
+            Bounds for sampling the initial orientation of the car (radians) as [min, max].
     """
 
     env_width: float
@@ -90,6 +94,8 @@ class EnvironmentParams:
     obstacles: list[Polygon]
     pos_tolerance: float
     orient_tolerance: float
+    initial_position_bounds: Polygon | None = None
+    initial_orientation_bounds: tuple[float, float] | None = None
 
 
 # Utility Functions
@@ -102,6 +108,8 @@ def sample_initial_pose(
     width: float,
     rear_axle_offset: float,
     np_random: np.random.Generator,
+    initial_position_bounds: Polygon | None,
+    initial_orientation_bounds: tuple[float, float] | None,
     num_tries: int = 1000,
 ) -> np.ndarray:
     """Sample a valid initial pose for the car within the environment boundaries and not colliding with obstacles.
@@ -120,6 +128,12 @@ def sample_initial_pose(
             Offset of the rear axle from the car's center
         np_random: np.random.Generator
             Numpy random number generator
+        initial_position_bounds: Polygon | None
+            If given, ensures the car begins an episode within this region.
+        initial_orientation_bounds: tuple[float, float] | None
+            Bounds for sampling the initial orientation of the car (radians) as [min, max].
+        num_tries: int
+            Number of attempts to sample a valid pose
 
     Returns
     -------
@@ -134,7 +148,10 @@ def sample_initial_pose(
     for _ in range(num_tries):
         x = np_random.uniform(minx, maxx)
         y = np_random.uniform(miny, maxy)
-        theta = np_random.uniform(-math.pi, math.pi)
+        if initial_orientation_bounds is None:
+            theta = np_random.uniform(-math.pi, math.pi)
+        else:
+            theta = np_random.uniform(*initial_orientation_bounds)
         car_polygon = get_car_polygon(
             x=x,
             y=y,
@@ -143,12 +160,26 @@ def sample_initial_pose(
             width=width,
             rear_axle_offset=rear_axle_offset,
         )
-        if not detect_collision(car_polygon, obstacles, env_boundary):
-            state[0] = x
-            state[1] = y
-            state[2] = theta
-            found_valid_pose = True
-            break
+
+        if initial_position_bounds is None:
+
+            if not detect_collision(car_polygon, obstacles, env_boundary):
+                state[0] = x
+                state[1] = y
+                state[2] = theta
+                found_valid_pose = True
+                break
+
+        else:
+
+            if not detect_collision(
+                car_polygon, obstacles, env_boundary
+            ) and initial_position_bounds.covers(Point(x, y)):
+                state[0] = x
+                state[1] = y
+                state[2] = theta
+                found_valid_pose = True
+                break
 
     if not found_valid_pose:
         raise RuntimeError(

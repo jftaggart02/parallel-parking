@@ -37,6 +37,9 @@ def standard_parking_scenario() -> EnvironmentParams:
         obstacles=obstacles,
         pos_tolerance=0.1,
         orient_tolerance=math.radians(5),
+        initial_position_bounds=make_rectangle(
+            Point(0, 0), Point(env_width - parking_stall_height, 20)
+        ),
     )
 
     return env_params
@@ -77,6 +80,7 @@ def visualize_standard_parking_scenario() -> None:
         render_mode="human",
         render_in_original_frame=True,
         show_lidar_rays=True,
+        show_initial_position_bounds=True,
     )
     env.reset()
     env.render()

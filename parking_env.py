@@ -41,6 +41,7 @@ class ParkingEnv(gym.Env):
         render_mode: str | None = None,
         render_in_original_frame: bool = True,
         show_lidar_rays: bool = False,
+        show_initial_position_bounds: bool = False,
     ):
         """Initialize the parallel parking environment.
 
@@ -60,6 +61,8 @@ class ParkingEnv(gym.Env):
                 If True, render the environment in the original coordinate frame. If False, render in the transformed frame where the desired parking spot is at the origin and aligned with the x-axis.
             show_lidar_rays: bool
                 If True, render the LIDAR rays in the visualization.
+            show_initial_position_bounds: bool
+                If True, render the initial position bounds in the visualization.
         """
 
         super().__init__()
@@ -75,6 +78,7 @@ class ParkingEnv(gym.Env):
         self.render_mode = render_mode
         self._render_in_original_frame = render_in_original_frame
         self._show_lidar_rays = show_lidar_rays
+        self._show_initial_position_bounds = show_initial_position_bounds
 
         # Create the environment boundary polygon
         env_boundary = Polygon(
@@ -101,6 +105,30 @@ class ParkingEnv(gym.Env):
             geoms=[env_boundary],
             inv=False,
         )[0]
+        self._initial_position_bounds: Polygon | None
+        if env_params.initial_position_bounds is not None:
+            self._initial_position_bounds = transform_to_new_frame(
+                x=env_params.desired_position.x,
+                y=env_params.desired_position.y,
+                theta=env_params.desired_orientation,
+                geoms=[env_params.initial_position_bounds],
+                inv=False,
+            )[0]
+        else:
+            self._initial_position_bounds = None
+        self._initial_orientation_bounds: tuple[float, float] | None
+        if env_params.initial_orientation_bounds is not None:
+            min_orient = normalize_angle(
+                env_params.initial_orientation_bounds[0]
+                - env_params.desired_orientation
+            )
+            max_orient = normalize_angle(
+                env_params.initial_orientation_bounds[1]
+                - env_params.desired_orientation
+            )
+            self._initial_orientation_bounds = (min_orient, max_orient)
+        else:
+            self._initial_orientation_bounds = None
 
         # Initialize internal state
         self._state = np.zeros(5, dtype=np.float32)
@@ -199,6 +227,8 @@ class ParkingEnv(gym.Env):
             width=self._car_params.width,
             rear_axle_offset=self._car_params.rear_axle_offset,
             np_random=self.np_random,
+            initial_position_bounds=self._initial_position_bounds,
+            initial_orientation_bounds=self._initial_orientation_bounds,
         )
 
         # Compute the LIDAR measurements for the initial state
@@ -300,11 +330,12 @@ class ParkingEnv(gym.Env):
         if self._fig is None or self._ax is None:
             self._fig, self._ax = plt.subplots(figsize=(6, 6))
             self._canvas = FigureCanvas(self._fig)
-
         ax = self._ax
         ax.clear()
 
-        # Get car and wheel polygons
+        # Get environment geometry for visualization
+        obstacles = self._obstacles
+        env_boundary = self._env_boundary
         car_polygon = get_car_polygon(
             x=self._state[0],
             y=self._state[1],
@@ -324,8 +355,6 @@ class ParkingEnv(gym.Env):
             wheel_radius=self._car_params.wheel_radius,
             wheel_thickness=self._car_params.wheel_thickness,
         )
-
-        # Get LIDAR rays
         if self._show_lidar_rays:
             lidar_rays = get_lidar_rays(
                 x=self._state[0],
@@ -336,9 +365,7 @@ class ParkingEnv(gym.Env):
             )
         else:
             lidar_rays = []
-
-        # Get desired parking spot polygon for visualization
-        desired_parking_spot = get_car_polygon(
+        parking_spot = get_car_polygon(
             x=0.0,
             y=0.0,
             orientation=0.0,
@@ -346,84 +373,96 @@ class ParkingEnv(gym.Env):
             width=self._car_params.width,
             rear_axle_offset=0.0,
         )
+        if (
+            self._show_initial_position_bounds
+            and self._initial_position_bounds is not None
+        ):
+            init_pos_bounds = self._initial_position_bounds
+        else:
+            init_pos_bounds = None
 
         # Rotate and translate the environment back to the original coordinate frame for rendering
         if self._render_in_original_frame:
-            inv_obstacles = transform_to_new_frame(
+            obstacles = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
                 geoms=self._obstacles,
                 inv=True,
             )
-            inv_env_boundary = transform_to_new_frame(
+            env_boundary = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
                 geoms=[self._env_boundary],
                 inv=True,
             )[0]
-            inv_car_polygon = transform_to_new_frame(
+            car_polygon = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
                 geoms=[car_polygon],
                 inv=True,
             )[0]
-            bl, br, fl, fr = transform_to_new_frame(
+            wheels = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
                 geoms=wheels,
                 inv=True,
             )
-            inv_rays = transform_to_new_frame(
+            lidar_rays = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
                 geoms=lidar_rays,
                 inv=True,
             )
-            inv_parking_spot = transform_to_new_frame(
+            parking_spot = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
-                geoms=[desired_parking_spot],
+                geoms=[parking_spot],
                 inv=True,
             )[0]
-        else:
-            inv_obstacles = self._obstacles
-            inv_env_boundary = self._env_boundary
-            inv_car_polygon = car_polygon
-            bl, br, fl, fr = wheels
-            inv_rays = lidar_rays
-            inv_parking_spot = desired_parking_spot
+            if init_pos_bounds is not None:
+                init_pos_bounds = transform_to_new_frame(
+                    x=self._desired_position.x,
+                    y=self._desired_position.y,
+                    theta=self._desired_orientation,
+                    geoms=[init_pos_bounds],
+                    inv=True,
+                )[0]
 
         # Draw environment and obstacles
-        plot_polygon(ax, inv_env_boundary, facecolor="none", edgecolor="black")
-        for obs in inv_obstacles:
+        plot_polygon(ax, env_boundary, facecolor="none", edgecolor="black")
+        for obs in obstacles:
             plot_polygon(ax, obs, facecolor="lightgray", edgecolor="gray")
-
-        plot_polygon(
-            ax, inv_car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6
-        )
-
+        plot_polygon(ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6)
+        bl, br, fl, fr = wheels
         plot_polygon(ax, bl, facecolor="black", edgecolor="dimgray")
         plot_polygon(ax, br, facecolor="black", edgecolor="dimgray")
         plot_polygon(ax, fl, facecolor="blue", edgecolor="lightblue")
         plot_polygon(ax, fr, facecolor="blue", edgecolor="lightblue")
-
-        for ray in inv_rays:
+        for ray in lidar_rays:
             plot_linestring(ax, ray, color="green", linewidth=1.0, alpha=0.5)
-
         plot_polygon(
             ax,
-            inv_parking_spot,
+            parking_spot,
             facecolor="none",
             edgecolor="green",
             linestyle="--",
             linewidth=2.0,
         )
+        if init_pos_bounds is not None:
+            plot_polygon(
+                ax,
+                init_pos_bounds,
+                facecolor="none",
+                edgecolor="blue",
+                linestyle=":",
+                linewidth=2.0,
+            )
 
         ax.set_aspect("equal", "box")
         ax.relim()
