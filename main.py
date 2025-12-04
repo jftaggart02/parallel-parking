@@ -4,18 +4,20 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.evaluation import evaluate_policy
 from train import train_model, tune_hyperparams, visualize_trained_model
 from diagnostics import plot_from_csv
-from scenarios import make_regular_parking_scenario
+from scenarios import standard_parking_scenario, standard_car
 from env import make_vec_parking_env, ParkingEnv
 
 
 def tune_regular_parking_agent():
-    car_params, env_params = make_regular_parking_scenario()
+    env_params = standard_parking_scenario()
+    car_params = standard_car()
 
     env_args = {
         "num_envs": 8,
         "max_episode_steps": 500,
         "car_params": car_params,
         "env_params": env_params,
+        "timestep": 0.1,
     }
 
     hyperparams = tune_hyperparams(
@@ -32,13 +34,15 @@ def tune_regular_parking_agent():
 
 
 def train_regular_parking_agent():
-    car_params, env_params = make_regular_parking_scenario()
+    env_params = standard_parking_scenario()
+    car_params = standard_car()
 
     env = make_vec_parking_env(
         num_envs=8,
         max_episode_steps=500,
         car_params=car_params,
         env_params=env_params,
+        timestep=0.1,
     )
 
     with open("logs/regular_parking/tuning/best_hyperparams.pkl", "rb") as f:
@@ -56,11 +60,13 @@ def train_regular_parking_agent():
 
 
 def visualize_regular_parking_agent():
-    car_params, env_params = make_regular_parking_scenario()
+    car_params = standard_car()
+    env_params = standard_parking_scenario()
     env = ParkingEnv(
         car_params=car_params,
         env_params=env_params,
         render_mode="human",
+        timestep=0.1,
     )
 
     visualize_trained_model(

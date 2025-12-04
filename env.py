@@ -81,8 +81,6 @@ class EnvironmentParams:
             Orientation of the parking spot (radians) defined wrt the positive x-axis.
         obstacles: list[Polygon]
             List of obstacles in the environment (meters). Positions are defined wrt the bottom left corner of the environment.
-        timestep: float
-            Time duration of each simulation step (seconds)
         pos_tolerance: float
             Position tolerance for successful parking (meters)
         orient_tolerance: float
@@ -94,7 +92,6 @@ class EnvironmentParams:
     desired_position: Point
     desired_orientation: float
     obstacles: list[Polygon]
-    timestep: float
     pos_tolerance: float
     orient_tolerance: float
 
@@ -775,6 +772,7 @@ class ParkingEnv(gym.Env):
         self,
         car_params: CarParams,
         env_params: EnvironmentParams,
+        timestep: float,
         render_mode: str | None = None,
         render_in_original_frame: bool = True,
         show_lidar_rays: bool = False,
@@ -787,6 +785,8 @@ class ParkingEnv(gym.Env):
                 Physical and dynamic parameters of the car
             env_params: EnvironmentParams
                 Parameters defining the environment
+            timestep: float
+                Time duration of each simulation step (seconds)
             render_mode: str | None
                 The render mode to use. Supported modes are: None, "human", "rgb_array
             render_in_original_frame: bool
@@ -797,17 +797,16 @@ class ParkingEnv(gym.Env):
 
         super().__init__()
 
-        self.render_mode = render_mode
-        self._render_in_original_frame = render_in_original_frame
-        self._show_lidar_rays = show_lidar_rays
-
         # Store parameters
         self._car_params = car_params
-        self._timestep = env_params.timestep
         self._pos_tolerance = env_params.pos_tolerance
         self._orient_tolerance = env_params.orient_tolerance
         self._desired_position = env_params.desired_position
         self._desired_orientation = env_params.desired_orientation
+        self._timestep = timestep
+        self.render_mode = render_mode
+        self._render_in_original_frame = render_in_original_frame
+        self._show_lidar_rays = show_lidar_rays
 
         # Create the environment boundary polygon
         env_boundary = Polygon(
