@@ -38,6 +38,10 @@ class CarParams:
             Maximum range of the LIDAR sensor (meters)
         num_lidar_meas: int
             Number of equally-spaced LIDAR measurements per scan
+        wheel_radius: float
+            Radius of the car's wheels (meters)
+        wheel_thickness: float
+            Thickness of the car's wheels (meters)
     """
 
     length: float
@@ -50,6 +54,8 @@ class CarParams:
     max_steering_rate: float
     lidar_range: float
     num_lidar_meas: int
+    wheel_radius: float
+    wheel_thickness: float
 
 
 @dataclass
@@ -124,29 +130,159 @@ def get_car_polygon(
     # Define the corners of the car relative to its center
     half_length = length / 2
     half_width = width / 2
-    corners = [
-        Point(-half_length, -half_width),
-        Point(half_length, -half_width),
-        Point(half_length, half_width),
-        Point(-half_length, half_width),
-    ]
+    car_poly = Polygon(
+        [
+            Point(-half_length, -half_width),
+            Point(half_length, -half_width),
+            Point(half_length, half_width),
+            Point(-half_length, half_width),
+        ]
+    )
 
-    # Rotate and translate the corners to the car's current position and orientation
-    rotated_corners = [
-        rotate(
-            translate(
-                corner,
-                xoff=car_center_x,
-                yoff=car_center_y,
-            ),
+    # Rotate and translate the car to its current position and orientation
+    car_poly = rotate(
+        car_poly,
+        orientation,
+        origin=Point(0, 0),
+        use_radians=True,
+    )
+    car_poly = translate(
+        car_poly,
+        xoff=car_center_x,
+        yoff=car_center_y,
+    )
+
+    return car_poly
+
+
+def get_wheel_polygons(
+    x: float,
+    y: float,
+    orientation: float,
+    steering_angle: float,
+    width: float,
+    front_axle_offset: float,
+    rear_axle_offset: float,
+    wheel_radius: float,
+    wheel_thickness: float,
+) -> tuple[Polygon, Polygon, Polygon, Polygon]:
+    """Get the Shapely Polygons representing the car's wheels' current positions and orientations.
+
+    Args
+    ----
+        x: float
+            X position of the rear axle of the car
+        y: float
+            Y position of the rear axle of the car
+        orientation: float
+            Orientation of the car in radians wrt the positive x-axis
+        steering_angle: float
+            Steering angle of the front wheels in radians
+        width: float
+            Width of the car (meters)
+        front_axle_offset: float
+            Distance from the center of the car to the front axle (meters)
+        rear_axle_offset: float
+            Distance from the center of the car to the rear axle (meters)
+        wheel_radius: float
+            Radius of the car's wheels (meters)
+        wheel_thickness: float
+            Thickness of the car's wheels (meters)
+
+    Returns
+    -------
+        back_left_wheel: Polygon
+            Shapely Polygon of the back left wheel
+        back_right_wheel: Polygon
+            Shapely Polygon of the back right wheel
+        front_left_wheel: Polygon
+            Shapely Polygon of the front left wheel
+        front_right_wheel: Polygon
+            Shapely Polygon of the front right wheel
+    """
+
+    # Calculate the center of the car based on the rear axle position and orientation
+    car_center_x, car_center_y = compute_car_center(
+        rear_axle_x=x,
+        rear_axle_y=y,
+        orientation=orientation,
+        rear_axle_offset=rear_axle_offset,
+    )
+
+    half_wheel_thickness = wheel_thickness / 2
+    half_car_width = width / 2
+
+    # Create wheel polygons centered at the origin
+    wheel_poly = Polygon(
+        [
+            Point(-wheel_radius, -half_wheel_thickness),
+            Point(wheel_radius, -half_wheel_thickness),
+            Point(wheel_radius, half_wheel_thickness),
+            Point(-wheel_radius, half_wheel_thickness),
+        ]
+    )
+
+    # Translate back wheels to their respective axle positions
+    back_left_wheel = translate(
+        wheel_poly,
+        xoff=-rear_axle_offset,
+        yoff=half_car_width,
+    )
+    back_right_wheel = translate(
+        wheel_poly,
+        xoff=-rear_axle_offset,
+        yoff=-half_car_width,
+    )
+
+    # Rotate front wheels by the steering angle first and then translate
+    front_left_wheel = rotate(
+        wheel_poly,
+        steering_angle,
+        origin=Point(0, 0),
+        use_radians=True,
+    )
+    front_left_wheel = translate(
+        front_left_wheel,
+        xoff=front_axle_offset,
+        yoff=half_car_width,
+    )
+    front_right_wheel = rotate(
+        wheel_poly,
+        steering_angle,
+        origin=Point(0, 0),
+        use_radians=True,
+    )
+    front_right_wheel = translate(
+        front_right_wheel,
+        xoff=front_axle_offset,
+        yoff=-half_car_width,
+    )
+
+    # Rotate and translate all wheels to the car's current position and orientation
+    wheels = (back_left_wheel, back_right_wheel, front_left_wheel, front_right_wheel)
+    rotated_translated_wheels = []
+    for wheel in wheels:
+        rotated_translated_wheel = rotate(
+            wheel,
             orientation,
             origin=Point(0, 0),
             use_radians=True,
         )
-        for corner in corners
-    ]
+        rotated_translated_wheel = translate(
+            rotated_translated_wheel,
+            xoff=car_center_x,
+            yoff=car_center_y,
+        )
+        rotated_translated_wheels.append(rotated_translated_wheel)
 
-    return Polygon(rotated_corners)
+    assert len(rotated_translated_wheels) == 4
+
+    return (
+        rotated_translated_wheels[0],
+        rotated_translated_wheels[1],
+        rotated_translated_wheels[2],
+        rotated_translated_wheels[3],
+    )
 
 
 def compute_car_center(
