@@ -92,6 +92,60 @@ class EnvironmentParams:
     orient_tolerance: float
 
 
+def transform_to_new_frame(
+    x: float, y: float, theta: float, polys: list[Polygon], inv: bool
+) -> list[Polygon]:
+    """Transform a list of polygons to a new coordinate frame.
+
+    Args
+    ----
+        x: float
+            X coordinate of the new frame's origin wrt the old frame
+        y: float
+            Y coordinate of the new frame's origin wrt the old frame
+        theta: float
+            Rotation angle of the new frame in radians clockwise from x-axis of the old frame
+        polys: list[Polygon]
+            List of Shapely Polygons to be transformed
+        inv: bool
+            If True, perform the inverse transformation (from new frame to old frame). If False, perform the forward transformation (from old frame to new frame).
+
+    Returns
+    -------
+        list[Polygon]
+            List of transformed Shapely Polygons
+    """
+    if inv:
+        transformed_polys = [
+            translate(
+                rotate(
+                    poly,
+                    theta,
+                    origin=(0, 0),
+                    use_radians=True,
+                ),
+                xoff=x,
+                yoff=y,
+            )
+            for poly in polys
+        ]
+        return transformed_polys
+    transformed_polys = [
+        rotate(
+            translate(
+                poly,
+                xoff=-x,
+                yoff=-y,
+            ),
+            -theta,
+            origin=(0, 0),
+            use_radians=True,
+        )
+        for poly in polys
+    ]
+    return transformed_polys
+
+
 def get_car_polygon(
     x: float,
     y: float,
@@ -165,7 +219,7 @@ def get_wheel_polygons(
     rear_axle_offset: float,
     wheel_radius: float,
     wheel_thickness: float,
-) -> tuple[Polygon, Polygon, Polygon, Polygon]:
+) -> list[Polygon]:
     """Get the Shapely Polygons representing the car's wheels' current positions and orientations.
 
     Args
@@ -191,14 +245,9 @@ def get_wheel_polygons(
 
     Returns
     -------
-        back_left_wheel: Polygon
-            Shapely Polygon of the back left wheel
-        back_right_wheel: Polygon
-            Shapely Polygon of the back right wheel
-        front_left_wheel: Polygon
-            Shapely Polygon of the front left wheel
-        front_right_wheel: Polygon
-            Shapely Polygon of the front right wheel
+        wheels: list[Polygon]
+            List of Shapely Polygons for the car's wheels in the order:
+            [back_left, back_right, front_left, front_right]
     """
 
     # Calculate the center of the car based on the rear axle position and orientation
@@ -259,7 +308,7 @@ def get_wheel_polygons(
     )
 
     # Rotate and translate all wheels to the car's current position and orientation
-    wheels = (back_left_wheel, back_right_wheel, front_left_wheel, front_right_wheel)
+    wheels = [back_left_wheel, back_right_wheel, front_left_wheel, front_right_wheel]
     rotated_translated_wheels = []
     for wheel in wheels:
         rotated_translated_wheel = rotate(
@@ -277,12 +326,7 @@ def get_wheel_polygons(
 
     assert len(rotated_translated_wheels) == 4
 
-    return (
-        rotated_translated_wheels[0],
-        rotated_translated_wheels[1],
-        rotated_translated_wheels[2],
-        rotated_translated_wheels[3],
-    )
+    return rotated_translated_wheels
 
 
 def compute_car_center(
@@ -651,6 +695,7 @@ class ParkingEnv(gym.Env):
         car_params: CarParams,
         env_params: EnvironmentParams,
         render_mode: str | None = None,
+        render_in_original_frame: bool = True,
     ):
         """Initialize the parallel parking environment.
 
@@ -665,12 +710,15 @@ class ParkingEnv(gym.Env):
         super().__init__()
 
         self.render_mode = render_mode
+        self._render_in_original_frame = render_in_original_frame
 
         # Store parameters
         self._car_params = car_params
         self._timestep = env_params.timestep
         self._pos_tolerance = env_params.pos_tolerance
         self._orient_tolerance = env_params.orient_tolerance
+        self._desired_position = env_params.desired_position
+        self._desired_orientation = env_params.desired_orientation
 
         # Create the environment boundary polygon
         env_boundary = Polygon(
@@ -683,29 +731,20 @@ class ParkingEnv(gym.Env):
         )
 
         # Transform the coordinate frame such that the origin is centered at the desired position and the x-axis is aligned with the desired orientation
-        self._obstacles = [
-            rotate(
-                translate(
-                    obstacle,
-                    xoff=-env_params.desired_position.x,
-                    yoff=-env_params.desired_position.y,
-                ),
-                -env_params.desired_orientation,
-                origin=(0, 0),
-                use_radians=True,
-            )
-            for obstacle in env_params.obstacles
-        ]
-        self._env_boundary = rotate(
-            translate(
-                env_boundary,
-                xoff=-env_params.desired_position.x,
-                yoff=-env_params.desired_position.y,
-            ),
-            -env_params.desired_orientation,
-            origin=(0, 0),
-            use_radians=True,
+        self._obstacles = transform_to_new_frame(
+            x=env_params.desired_position.x,
+            y=env_params.desired_position.y,
+            theta=env_params.desired_orientation,
+            polys=env_params.obstacles,
+            inv=False,
         )
+        self._env_boundary = transform_to_new_frame(
+            x=env_params.desired_position.x,
+            y=env_params.desired_position.y,
+            theta=env_params.desired_orientation,
+            polys=[env_boundary],
+            inv=False,
+        )[0]
 
         # Initialize internal state
         self._state = np.zeros(5, dtype=np.float32)
@@ -909,10 +948,7 @@ class ParkingEnv(gym.Env):
         ax = self._ax
         ax.clear()
 
-        # Draw environment and obstacles
-        plot_polygon(ax, self._env_boundary, facecolor="none", edgecolor="black")
-        for obs in self._obstacles:
-            plot_polygon(ax, obs, facecolor="lightgray", edgecolor="gray")
+        # Get car and wheel polygons
         car_polygon = get_car_polygon(
             x=self._state[0],
             y=self._state[1],
@@ -921,8 +957,7 @@ class ParkingEnv(gym.Env):
             width=self._car_params.width,
             rear_axle_offset=self._car_params.rear_axle_offset,
         )
-        plot_polygon(ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6)
-        bl, br, fl, fr = get_wheel_polygons(
+        wheels = get_wheel_polygons(
             x=self._state[0],
             y=self._state[1],
             orientation=self._state[2],
@@ -933,6 +968,52 @@ class ParkingEnv(gym.Env):
             wheel_radius=self._car_params.wheel_radius,
             wheel_thickness=self._car_params.wheel_thickness,
         )
+
+        # Rotate and translate the environment back to the original coordinate frame for rendering
+        if self._render_in_original_frame:
+            inv_obstacles = transform_to_new_frame(
+                x=self._desired_position.x,
+                y=self._desired_position.y,
+                theta=self._desired_orientation,
+                polys=self._obstacles,
+                inv=True,
+            )
+            inv_env_boundary = transform_to_new_frame(
+                x=self._desired_position.x,
+                y=self._desired_position.y,
+                theta=self._desired_orientation,
+                polys=[self._env_boundary],
+                inv=True,
+            )[0]
+            inv_car_polygon = transform_to_new_frame(
+                x=self._desired_position.x,
+                y=self._desired_position.y,
+                theta=self._desired_orientation,
+                polys=[car_polygon],
+                inv=True,
+            )[0]
+            bl, br, fl, fr = transform_to_new_frame(
+                x=self._desired_position.x,
+                y=self._desired_position.y,
+                theta=self._desired_orientation,
+                polys=wheels,
+                inv=True,
+            )
+        else:
+            inv_obstacles = self._obstacles
+            inv_env_boundary = self._env_boundary
+            inv_car_polygon = car_polygon
+            bl, br, fl, fr = wheels
+
+        # Draw environment and obstacles
+        plot_polygon(ax, inv_env_boundary, facecolor="none", edgecolor="black")
+        for obs in inv_obstacles:
+            plot_polygon(ax, obs, facecolor="lightgray", edgecolor="gray")
+
+        plot_polygon(
+            ax, inv_car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6
+        )
+
         plot_polygon(ax, bl, facecolor="black", edgecolor="dimgray")
         plot_polygon(ax, br, facecolor="black", edgecolor="dimgray")
         plot_polygon(ax, fl, facecolor="blue", edgecolor="lightblue")

@@ -31,15 +31,20 @@ def configure_test_env() -> ParkingEnv:
         rear_axle_offset=1.75,
         speed_range=(-5, 30),
         max_accel=3.0,
-        max_steering_angle=math.radians(30),
-        max_steering_rate=math.radians(30),
+        max_steering_angle=math.radians(45),
+        max_steering_rate=math.radians(45),
         lidar_range=15.0,
         num_lidar_meas=10,
         wheel_radius=0.3,
         wheel_thickness=0.2,
     )
 
-    env = ParkingEnv(env_params=env_params, car_params=car_params, render_mode="human")
+    env = ParkingEnv(
+        env_params=env_params,
+        car_params=car_params,
+        render_mode="human",
+        render_in_original_frame=True,
+    )
     return env
 
 
