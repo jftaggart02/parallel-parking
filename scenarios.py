@@ -2,7 +2,7 @@ import math
 
 from parking_env import CarParams, EnvironmentParams, ParkingEnv
 from shapely.geometry import Point
-from utils import make_rectangle
+from geom_utils import make_rectangle
 from reward_functions import standard_parking_reward
 
 
