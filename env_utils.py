@@ -174,7 +174,7 @@ def sample_initial_pose(
 
             if not detect_collision(
                 car_polygon, obstacles, env_boundary
-            ) and initial_position_bounds.covers(Point(x, y)):
+            ) and initial_position_bounds.contains(car_polygon):
                 state[0] = x
                 state[1] = y
                 state[2] = theta
