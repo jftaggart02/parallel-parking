@@ -62,6 +62,9 @@ def standard_car() -> CarParams:
     return car_params
 
 
+# Visualization
+
+
 def visualize_regular_parking_scenario() -> None:
     car_params = standard_car()
     env_params = standard_parking_scenario()
