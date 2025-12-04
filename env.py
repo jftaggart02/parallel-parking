@@ -141,6 +141,7 @@ def get_car_polygon(
             ),
             orientation,
             origin=Point(0, 0),
+            use_radians=True,
         )
         for corner in corners
     ]
@@ -243,15 +244,11 @@ def sample_initial_pose(
         np.ndarray
             The sampled initial state (x, y, orientation, linear velocity, steering angle)
     """
+    found_valid_pose = False
 
     state = np.zeros(5, dtype=np.float32)
 
     minx, miny, maxx, maxy = env_boundary.bounds
-    pad = min(length, width) / 2
-    minx += pad
-    maxx -= pad
-    miny += pad
-    maxy -= pad
     for _ in range(num_tries):
         x = np_random.uniform(minx, maxx)
         y = np_random.uniform(miny, maxy)
@@ -268,11 +265,13 @@ def sample_initial_pose(
             state[0] = x
             state[1] = y
             state[2] = theta
+            found_valid_pose = True
             break
-        else:
-            raise RuntimeError(
-                f"Failed to sample a valid initial pose after {num_tries} attempts"
-            )
+
+    if not found_valid_pose:
+        raise RuntimeError(
+            f"Failed to sample a valid initial pose for the car after {num_tries} tries."
+        )
 
     return state
 
@@ -546,6 +545,7 @@ class ParkingEnv(gym.Env):
                 ),
                 -env_params.desired_orientation,
                 origin=(0, 0),
+                use_radians=True,
             )
             for obstacle in env_params.obstacles
         ]
@@ -557,6 +557,7 @@ class ParkingEnv(gym.Env):
             ),
             -env_params.desired_orientation,
             origin=(0, 0),
+            use_radians=True,
         )
 
         # Initialize internal state
@@ -777,6 +778,8 @@ class ParkingEnv(gym.Env):
         )
         plot_polygon(ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6)
         ax.set_aspect("equal", "box")
+        ax.relim()
+        ax.autoscale_view()
 
         if self.render_mode == "human":
             # show non-blocking interactive window (use plt.pause to let the GUI update)
