@@ -29,5 +29,30 @@ def tune_regular_parking_agent():
         pickle.dump(hyperparams, f)
 
 
+def train_regular_parking_agent():
+    car_params, env_params = make_regular_parking_scenario()
+
+    env = make_vec_parking_env(
+        num_envs=8,
+        max_episode_steps=500,
+        car_params=car_params,
+        env_params=env_params,
+    )
+
+    with open("logs/regular_parking/tuning/best_hyperparams.pkl", "rb") as f:
+        hyperparams = pickle.load(f)
+
+    train_model(
+        env=env,
+        hyperparams=hyperparams,
+        log_dir="logs/regular_parking/training",
+        model_save_path="models/regular_parking/trained_model.zip",
+        total_timesteps=500_000,
+    )
+
+    env.close()
+
+
 if __name__ == "__main__":
-    tune_regular_parking_agent()
+    # tune_regular_parking_agent()
+    train_regular_parking_agent()
