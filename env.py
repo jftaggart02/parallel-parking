@@ -1049,6 +1049,16 @@ class ParkingEnv(gym.Env):
         else:
             lidar_rays = []
 
+        # Get desired parking spot polygon for visualization
+        desired_parking_spot = get_car_polygon(
+            x=0.0,
+            y=0.0,
+            orientation=0.0,
+            length=self._car_params.length,
+            width=self._car_params.width,
+            rear_axle_offset=0.0,
+        )
+
         # Rotate and translate the environment back to the original coordinate frame for rendering
         if self._render_in_original_frame:
             inv_obstacles = transform_to_new_frame(
@@ -1086,12 +1096,20 @@ class ParkingEnv(gym.Env):
                 geoms=lidar_rays,
                 inv=True,
             )
+            inv_parking_spot = transform_to_new_frame(
+                x=self._desired_position.x,
+                y=self._desired_position.y,
+                theta=self._desired_orientation,
+                geoms=[desired_parking_spot],
+                inv=True,
+            )[0]
         else:
             inv_obstacles = self._obstacles
             inv_env_boundary = self._env_boundary
             inv_car_polygon = car_polygon
             bl, br, fl, fr = wheels
             inv_rays = lidar_rays
+            inv_parking_spot = desired_parking_spot
 
         # Draw environment and obstacles
         plot_polygon(ax, inv_env_boundary, facecolor="none", edgecolor="black")
@@ -1109,6 +1127,15 @@ class ParkingEnv(gym.Env):
 
         for ray in inv_rays:
             plot_linestring(ax, ray, color="green", linewidth=1.0, alpha=0.5)
+
+        plot_polygon(
+            ax,
+            inv_parking_spot,
+            facecolor="none",
+            edgecolor="green",
+            linestyle="--",
+            linewidth=2.0,
+        )
 
         ax.set_aspect("equal", "box")
         ax.relim()

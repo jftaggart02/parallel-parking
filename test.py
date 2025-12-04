@@ -1,23 +1,47 @@
 import math
 
 import numpy as np
-from env import ParkingEnv, CarParams, EnvironmentParams, plot_polygon
+from env import ParkingEnv, CarParams, EnvironmentParams
 from shapely.geometry import Polygon, Point
-import matplotlib.pyplot as plt
+
+
+def make_rectangle(bottom_left: Point, top_right: Point) -> Polygon:
+    return Polygon(
+        [
+            (bottom_left.x, bottom_left.y),
+            (top_right.x, bottom_left.y),
+            (top_right.x, top_right.y),
+            (bottom_left.x, top_right.y),
+        ]
+    )
 
 
 def configure_test_env() -> ParkingEnv:
+
+    env_width = 20.0
+    env_height = 20.0
+    parking_stall_width = 5.0
+    parking_stall_height = 8.0
+
     obstacles = [
-        Polygon([(0, 0), (2, 0), (2, 20), (0, 20)]),
-        Polygon([(18, 18), (20, 18), (20, 20), (18, 20)]),
-        Polygon([(18, 0), (20, 0), (20, 2), (18, 2)]),
+        make_rectangle(
+            Point(env_width - parking_stall_height, 0),
+            Point(env_width, (env_height - parking_stall_width) / 2),
+        ),
+        make_rectangle(
+            Point(
+                env_width - parking_stall_height,
+                env_height - (env_height - parking_stall_width) / 2,
+            ),
+            Point(env_width, env_height),
+        ),
     ]
 
     env_params = EnvironmentParams(
         env_width=20,
         env_height=20,
-        desired_position=Point(9, 5),
-        desired_orientation=np.pi / 2,
+        desired_position=Point(16, 10),
+        desired_orientation=0.0,
         obstacles=obstacles,
         timestep=0.1,
         pos_tolerance=0.1,
@@ -44,7 +68,7 @@ def configure_test_env() -> ParkingEnv:
         car_params=car_params,
         render_mode="human",
         render_in_original_frame=True,
-        show_lidar_rays=False,
+        show_lidar_rays=True,
     )
     return env
 
