@@ -11,6 +11,10 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon as MplPolygon
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 
+from gymnasium.wrappers import TimeLimit
+from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.vec_env import SubprocVecEnv
+
 
 @dataclass
 class CarParams:
@@ -1160,3 +1164,29 @@ class ParkingEnv(gym.Env):
             return cast(RenderFrame, rgb)
         else:
             raise ValueError(f"Unsupported render_mode: {self.render_mode}")
+
+
+def make_vec_parking_env(
+    num_envs: int = 8, max_episode_steps: int | None = None, **kwargs: Any
+) -> SubprocVecEnv:
+    """Make a vectorized parking environment with multiple parallel instances.
+
+    Args
+    ----
+        num_envs: int
+            Number of parallel environment instances
+        max_episode_steps: int | None
+            Maximum number of steps per episode. If None, no limit is applied.
+        **kwargs: Any
+            Additional keyword arguments passed to the ParkingEnv constructor
+    """
+
+    def make_env() -> gym.Env:
+        if max_episode_steps is not None:
+            return Monitor(
+                TimeLimit(ParkingEnv(**kwargs), max_episode_steps=max_episode_steps)
+            )
+        else:
+            return Monitor(ParkingEnv(**kwargs))
+
+    return SubprocVecEnv([make_env for _ in range(num_envs)])
