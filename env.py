@@ -28,8 +28,8 @@ class CarParams:
             Distance from the center of the car to the rear axle (meters)
         speed_range: tuple[float, float]
             Minimum and maximum speed of the car (meters/second)
-        accel_range: tuple[float, float]
-            Minimum and maximum acceleration of the car (meters/second^2)
+        max_accel: float
+            Maximum acceleration / deceleration of the car (meters/second^2)
         max_steering_angle: float
             Maximum steering angle of the car (radians)
         max_steering_rate: float
@@ -45,7 +45,7 @@ class CarParams:
     front_axle_offset: float
     rear_axle_offset: float
     speed_range: tuple[float, float]
-    accel_range: tuple[float, float]
+    max_accel: float
     max_steering_angle: float
     max_steering_rate: float
     lidar_range: float
@@ -332,7 +332,18 @@ def clamp(x: float, lo: float, hi: float) -> float:
 
 
 def normalize_angle(theta: float) -> float:
-    """Normalize angle to the range [-pi, pi]."""
+    """Normalize angle to the range [-pi, pi].
+
+    Args
+    ----
+        theta: float
+            Angle in radians
+
+    Returns
+    -------
+        float
+            Normalized angle in radians within [-pi, pi]
+    """
     return math.atan2(math.sin(theta), math.cos(theta))
 
 
@@ -575,10 +586,8 @@ class ParkingEnv(gym.Env):
         )
         self.action_space = gym.spaces.Box(
             shape=(2,),
-            low=np.array(
-                [car_params.accel_range[0], car_params.max_steering_rate * -1]
-            ),
-            high=np.array([car_params.accel_range[1], car_params.max_steering_rate]),
+            low=np.array([-car_params.max_accel, -car_params.max_steering_rate]),
+            high=np.array([car_params.max_accel, car_params.max_steering_rate]),
             dtype=np.float32,
         )
 
