@@ -4,6 +4,7 @@ import math
 import gymnasium as gym
 import numpy as np
 from shapely.geometry import Point, Polygon
+from shapely.affinity import translate, rotate
 
 
 @dataclass
@@ -100,21 +101,58 @@ class ParkingEnv(gym.Env):
 
         super().__init__()
 
+        # Store parameters
         self._car_params = car_params
-        self._env_params = env_params
+        self._timestep = env_params.timestep
+        self._pos_tolerance = env_params.pos_tolerance
+        self._orient_tolerance = env_params.orient_tolerance
 
-        # Internal state
+        # Transform the coordinate frame such that the origin is centered at the desired position and the x-axis is aligned with the desired orientation
+        self._obstacles = [
+            rotate(
+                translate(
+                    obstacle,
+                    xoff=-env_params.desired_position.x,
+                    yoff=-env_params.desired_position.y,
+                ),
+                -env_params.desired_orientation,
+                origin=(0, 0),
+            )
+            for obstacle in env_params.obstacles
+        ]
+
+        # Create a Shapely Polygon for the boundary of the environment
+        env_boundary = Polygon(
+            [
+                (0, 0),
+                (env_params.env_width, 0),
+                (env_params.env_width, env_params.env_height),
+                (0, env_params.env_height),
+            ]
+        )
+        self._env_boundary = rotate(
+            translate(
+                env_boundary,
+                xoff=-env_params.desired_position.x,
+                yoff=-env_params.desired_position.y,
+            ),
+            -env_params.desired_orientation,
+            origin=(0, 0),
+        )
+
+        # Initialize internal state
         self._state = np.zeros(5, dtype=np.float32)
         self._lidar_meas = np.full(
             car_params.num_lidar_meas, car_params.lidar_range, dtype=np.float32
         )
+
+        # Initialize observation and action spaces
         self.observation_space = gym.spaces.Box(
             shape=(5 + car_params.num_lidar_meas,),
             low=-np.inf,
             high=np.inf,
             dtype=np.float32,
         )
-
         self.action_space = gym.spaces.Box(
             shape=(2,),
             low=np.array(
@@ -132,7 +170,15 @@ class ParkingEnv(gym.Env):
             np.ndarray
                 Current observation of the environment
         """
-        raise NotImplementedError
+
+        # Combine state and LIDAR measurements into a single observation array
+        obs = np.concatenate((self._state, self._lidar_meas)).astype(np.float32)
+
+        # Transform the observation position from rear axle to center of car
+        obs[0] = obs[0] + self._car_params.rear_axle_offset * math.cos(obs[2])
+        obs[1] = obs[1] + self._car_params.rear_axle_offset * math.sin(obs[2])
+
+        return obs
 
     def _get_info(self) -> dict:
         """Get additional information about the environment.
