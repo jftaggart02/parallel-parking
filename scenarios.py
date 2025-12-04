@@ -1,4 +1,5 @@
 import math
+from typing import Callable
 
 from parking_env import CarParams, EnvironmentParams, ParkingEnv
 from shapely.geometry import Point
@@ -45,6 +46,22 @@ def standard_parking_scenario() -> EnvironmentParams:
     return env_params
 
 
+def go_to_goal_scenario() -> EnvironmentParams:
+    env_params = EnvironmentParams(
+        env_width=30,
+        env_height=30,
+        desired_position=Point(25, 25),
+        desired_orientation=0.0,
+        obstacles=[],
+        pos_tolerance=0.1,
+        orient_tolerance=math.radians(5),
+        initial_position_bounds=make_rectangle(Point(0, 0), Point(5, 5)),
+        initial_orientation_bounds=(math.radians(0), math.radians(0)),
+    )
+
+    return env_params
+
+
 # Pre-made Vehicles
 
 
@@ -69,14 +86,16 @@ def standard_car() -> CarParams:
 # Visualization
 
 
-def visualize_standard_parking_scenario() -> None:
-    car_params = standard_car()
-    env_params = standard_parking_scenario()
+def visualize_scenario(
+    car_fcn: Callable[[], CarParams], env_fcn: Callable[[], EnvironmentParams]
+) -> None:
+    car_params = car_fcn()
+    env_params = env_fcn()
     env = ParkingEnv(
         car_params=car_params,
         env_params=env_params,
-        reward_function=standard_parking_reward,
-        timestep=0.1,
+        reward_function=standard_parking_reward,  # doesn't matter
+        timestep=0.1,  # doesn't matter
         render_mode="human",
         render_in_original_frame=True,
         show_lidar_rays=True,
@@ -89,4 +108,4 @@ def visualize_standard_parking_scenario() -> None:
 
 
 if __name__ == "__main__":
-    visualize_standard_parking_scenario()
+    visualize_scenario(standard_car, go_to_goal_scenario)
