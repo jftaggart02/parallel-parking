@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 import math
-from typing import Any
+from typing import Any, cast
 
 import gymnasium as gym
+from gymnasium.core import RenderFrame
 import numpy as np
 from shapely.geometry import Point, Polygon, LineString, MultiPoint, GeometryCollection
 from shapely.affinity import translate, rotate
@@ -748,7 +749,7 @@ class ParkingEnv(gym.Env):
 
         return obs, reward, terminated, truncated, self._get_info()
 
-    def render(self) -> None:
+    def render(self) -> RenderFrame | list[RenderFrame] | None:
         """Render the environment."""
 
         if self.render_mode is None:
@@ -787,9 +788,12 @@ class ParkingEnv(gym.Env):
             # draw to Agg and return uint8 HxWx3 image
             assert self._canvas is not None
             self._canvas.draw()
-            w, h = self._fig.canvas.get_width_height()
-            buf = np.frombuffer(self._canvas.tostring_rgb(), dtype=np.uint8)
-            buf = buf.reshape((h, w, 3))
-            return buf
+            # print_to_buffer() returns (buffer, (width, height)) as ARGB bytes
+            buf, (w, h) = self._canvas.print_to_buffer()
+            arr = np.frombuffer(buf, dtype=np.uint8)
+            arr = arr.reshape((h, w, 4))  # ARGB
+            # convert ARGB -> RGB and return a contiguous array
+            rgb = arr[:, :, 1:4].copy()
+            return cast(RenderFrame, rgb)
         else:
             raise ValueError(f"Unsupported render_mode: {self.render_mode}")
