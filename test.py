@@ -8,18 +8,18 @@ import matplotlib.pyplot as plt
 
 def configure_test_env() -> ParkingEnv:
     obstacles = [
-        Polygon([(0, 0), (20, 0), (20, 100), (0, 100)]),
-        Polygon([(80, 80), (100, 80), (100, 100), (80, 100)]),
-        Polygon([(80, 0), (100, 0), (100, 20), (80, 20)]),
+        Polygon([(0, 0), (2, 0), (2, 20), (0, 20)]),
+        Polygon([(18, 18), (20, 18), (20, 20), (18, 20)]),
+        Polygon([(18, 0), (20, 0), (20, 2), (18, 2)]),
     ]
 
     env_params = EnvironmentParams(
-        env_width=100,
-        env_height=100,
-        desired_position=Point(90, 50),
+        env_width=20,
+        env_height=20,
+        desired_position=Point(9, 5),
         desired_orientation=np.pi / 2,
         obstacles=obstacles,
-        timestep=0.01,
+        timestep=0.1,
         pos_tolerance=0.1,
         orient_tolerance=math.radians(5),
     )
@@ -35,6 +35,8 @@ def configure_test_env() -> ParkingEnv:
         max_steering_rate=math.radians(30),
         lidar_range=15.0,
         num_lidar_meas=10,
+        wheel_radius=0.3,
+        wheel_thickness=0.2,
     )
 
     env = ParkingEnv(env_params=env_params, car_params=car_params, render_mode="human")
@@ -44,8 +46,12 @@ def configure_test_env() -> ParkingEnv:
 def test_reset_and_render() -> None:
 
     env = configure_test_env()
-    env.reset()
+    obs, _ = env.reset()
     env.render()
+
+    print(
+        f"Initial Position: ({obs.item(0)}, {obs.item(1)}). Orientation: {math.degrees(obs.item(2))} degrees"
+    )
 
     input("Press Enter to continue...")
 
@@ -58,17 +64,21 @@ def test_driving() -> None:
 
     input("Press Enter to continue...")
 
-    steps = 0
+    current_time = 0.0
     while not done:
-        if steps < 100:
-            action = np.array([1.0, 0.0])  # Accelerate forward
+        print(f"Current Time: {current_time:.2f} seconds")
+        if current_time < 3.0:
+            action = np.array([1.0, math.radians(10.0)])
+        elif current_time < 7.0:
+            action = np.array([-1.0, math.radians(-10.0)])
+        elif current_time > 10.0:
+            break
         else:
-            action = np.array([0.0, 0.0])  # No action
+            action = np.array([0.0, 0.0])
         obs, reward, terminated, truncated, info = env.step(action)
         done = terminated or truncated
         env.render()
-        steps += 1
-
+        current_time += env._timestep
     input("Press Enter to exit...")
 
 

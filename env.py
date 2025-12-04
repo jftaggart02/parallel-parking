@@ -922,6 +922,22 @@ class ParkingEnv(gym.Env):
             rear_axle_offset=self._car_params.rear_axle_offset,
         )
         plot_polygon(ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6)
+        bl, br, fl, fr = get_wheel_polygons(
+            x=self._state[0],
+            y=self._state[1],
+            orientation=self._state[2],
+            steering_angle=self._state[4],
+            width=self._car_params.width,
+            front_axle_offset=self._car_params.front_axle_offset,
+            rear_axle_offset=self._car_params.rear_axle_offset,
+            wheel_radius=self._car_params.wheel_radius,
+            wheel_thickness=self._car_params.wheel_thickness,
+        )
+        plot_polygon(ax, bl, facecolor="black", edgecolor="dimgray")
+        plot_polygon(ax, br, facecolor="black", edgecolor="dimgray")
+        plot_polygon(ax, fl, facecolor="blue", edgecolor="lightblue")
+        plot_polygon(ax, fr, facecolor="blue", edgecolor="lightblue")
+
         ax.set_aspect("equal", "box")
         ax.relim()
         ax.autoscale_view()
