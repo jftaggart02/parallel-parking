@@ -8,6 +8,41 @@ from stable_baselines3.common.logger import configure
 from stable_baselines3.common.vec_env import VecEnv
 from stable_baselines3.common.evaluation import evaluate_policy
 from gymnasium import Env
+from gymnasium.wrappers import TimeLimit
+from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.vec_env import SubprocVecEnv
+import gymnasium as gym
+
+
+def make_subproc_env(
+    env_cls: type[Env],
+    num_envs: int = 8,
+    max_episode_steps: int | None = None,
+    **kwargs: Any,
+) -> SubprocVecEnv:
+    """Make a vectorized environment with multiple parallel instances.
+
+    Args
+    ----
+        env_cls: type[Env]
+            The environment class to instantiate.
+        num_envs: int
+            Number of parallel environment instances
+        max_episode_steps: int | None
+            Maximum number of steps per episode. If None, no limit is applied.
+        **kwargs: Any
+            Additional keyword arguments passed to the environment constructor
+    """
+
+    def make_env() -> gym.Env:
+        if max_episode_steps is not None:
+            return Monitor(
+                TimeLimit(env_cls(**kwargs), max_episode_steps=max_episode_steps)
+            )
+        else:
+            return Monitor(env_cls(**kwargs))
+
+    return SubprocVecEnv([make_env for _ in range(num_envs)])
 
 
 def sample_hyperparams(trial: optuna.trial.Trial) -> dict[str, Any]:

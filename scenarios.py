@@ -1,8 +1,9 @@
 import math
 
-from env import CarParams, EnvironmentParams, ParkingEnv
+from parking_env import CarParams, EnvironmentParams, ParkingEnv
 from shapely.geometry import Point
 from utils import make_rectangle
+from reward_functions import standard_parking_reward
 
 
 # Pre-made Scenarios
@@ -65,12 +66,13 @@ def standard_car() -> CarParams:
 # Visualization
 
 
-def visualize_regular_parking_scenario() -> None:
+def visualize_standard_parking_scenario() -> None:
     car_params = standard_car()
     env_params = standard_parking_scenario()
     env = ParkingEnv(
         car_params=car_params,
         env_params=env_params,
+        reward_function=standard_parking_reward,
         timestep=0.1,
         render_mode="human",
         render_in_original_frame=True,
@@ -83,4 +85,4 @@ def visualize_regular_parking_scenario() -> None:
 
 
 if __name__ == "__main__":
-    visualize_regular_parking_scenario()
+    visualize_standard_parking_scenario()

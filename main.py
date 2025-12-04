@@ -1,11 +1,12 @@
 import pickle
 
-from stable_baselines3 import PPO
 from stable_baselines3.common.evaluation import evaluate_policy
 from train import train_model, tune_hyperparams, visualize_trained_model
 from diagnostics import plot_from_csv
 from scenarios import standard_parking_scenario, standard_car
-from env import make_vec_parking_env, ParkingEnv
+from parking_env import ParkingEnv
+from train import make_subproc_env
+from reward_functions import standard_parking_reward
 
 
 def tune_regular_parking_agent():
@@ -13,15 +14,17 @@ def tune_regular_parking_agent():
     car_params = standard_car()
 
     env_args = {
+        "env_cls": ParkingEnv,
         "num_envs": 8,
         "max_episode_steps": 500,
         "car_params": car_params,
         "env_params": env_params,
+        "reward_function": standard_parking_reward,
         "timestep": 0.1,
     }
 
     hyperparams = tune_hyperparams(
-        env_factory=make_vec_parking_env,
+        env_factory=make_subproc_env,
         env_args=env_args,
         num_eval_episodes=5,
         timesteps_per_trial=100_000,
@@ -37,11 +40,13 @@ def train_regular_parking_agent():
     env_params = standard_parking_scenario()
     car_params = standard_car()
 
-    env = make_vec_parking_env(
+    env = make_subproc_env(
+        env_cls=ParkingEnv,
         num_envs=8,
         max_episode_steps=500,
         car_params=car_params,
         env_params=env_params,
+        reward_function=standard_parking_reward,
         timestep=0.1,
     )
 
@@ -66,6 +71,7 @@ def visualize_regular_parking_agent():
         car_params=car_params,
         env_params=env_params,
         render_mode="human",
+        reward_function=standard_parking_reward,
         timestep=0.1,
     )
 

@@ -1,12 +1,22 @@
-from shapely import Polygon, Point
+import math
 
 
-def make_rectangle(bottom_left: Point, top_right: Point) -> Polygon:
-    return Polygon(
-        [
-            (bottom_left.x, bottom_left.y),
-            (top_right.x, bottom_left.y),
-            (top_right.x, top_right.y),
-            (bottom_left.x, top_right.y),
-        ]
-    )
+def clamp(x: float, lo: float, hi: float) -> float:
+    """Clamp x to the inclusive range [lo, hi]."""
+    return max(lo, min(x, hi))
+
+
+def normalize_angle(theta: float) -> float:
+    """Normalize angle to the range [-pi, pi].
+
+    Args
+    ----
+        theta: float
+            Angle in radians
+
+    Returns
+    -------
+        float
+            Normalized angle in radians within [-pi, pi]
+    """
+    return math.atan2(math.sin(theta), math.cos(theta))

@@ -2,7 +2,8 @@ import math
 
 import numpy as np
 from scenarios import standard_parking_scenario, standard_car
-from env import ParkingEnv
+from reward_functions import standard_parking_reward
+from parking_env import ParkingEnv
 
 
 def test_reset_and_render() -> None:
@@ -13,6 +14,7 @@ def test_reset_and_render() -> None:
     env = ParkingEnv(
         env_params=env_params,
         car_params=car_params,
+        reward_function=standard_parking_reward,
         timestep=0.1,
         render_mode="human",
         render_in_original_frame=True,
@@ -40,6 +42,7 @@ def test_driving() -> None:
     env = ParkingEnv(
         env_params=env_params,
         car_params=car_params,
+        reward_function=standard_parking_reward,
         timestep=0.1,
         render_mode="human",
         render_in_original_frame=True,
