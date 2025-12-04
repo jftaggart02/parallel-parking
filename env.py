@@ -1,10 +1,13 @@
 from dataclasses import dataclass
 import math
+from typing import Any
 
 import gymnasium as gym
 import numpy as np
 from shapely.geometry import Point, Polygon, LineString, MultiPoint, GeometryCollection
 from shapely.affinity import translate, rotate
+import matplotlib.pyplot as plt
+from matplotlib.patches import Polygon as MplPolygon
 
 
 @dataclass
@@ -109,8 +112,12 @@ def get_car_polygon(
     """
 
     # Calculate the center of the car based on the rear axle position and orientation
-    car_center_x = x + rear_axle_offset * math.cos(orientation)
-    car_center_y = y + rear_axle_offset * math.sin(orientation)
+    car_center_x, car_center_y = compute_car_center(
+        rear_axle_x=x,
+        rear_axle_y=y,
+        orientation=orientation,
+        rear_axle_offset=rear_axle_offset,
+    )
 
     # Define the corners of the car relative to its center
     half_length = length / 2
@@ -468,6 +475,26 @@ def calculate_reward(obs: np.ndarray, within_tolerance: bool, collision: bool) -
     return reward
 
 
+def plot_polygon(ax: plt.Axes, poly: Polygon, **kwargs: Any) -> None:
+    """Plot a Shapely Polygon on a Matplotlib Axes.
+
+    Args
+    ----
+        ax: plt.Axes
+            Matplotlib Axes to plot on
+        poly: Polygon
+            Shapely Polygon to plot
+        **kwargs: Any
+            Additional keyword arguments passed to Matplotlib Polygon patch
+    """
+
+    if poly.is_empty:
+        return
+
+    patch = MplPolygon(list(poly.exterior.coords), closed=True, **kwargs)
+    ax.add_patch(patch)
+
+
 class ParkingEnv(gym.Env):
     """A car parking environment for reinforcement learning."""
 
@@ -711,3 +738,25 @@ class ParkingEnv(gym.Env):
         truncated = False
 
         return obs, reward, terminated, truncated, self._get_info()
+
+    def render(self) -> None:
+        """Render the environment."""
+
+        if self.render_mode == "human":
+            _, ax = plt.subplots()
+            plot_polygon(ax, self._env_boundary, facecolor="none", edgecolor="black")
+            for obs in self._obstacles:
+                plot_polygon(ax, obs, facecolor="lightgray", edgecolor="gray")
+            car_polygon = get_car_polygon(
+                x=self._state[0],
+                y=self._state[1],
+                orientation=self._state[2],
+                length=self._car_params.length,
+                width=self._car_params.width,
+                rear_axle_offset=self._car_params.rear_axle_offset,
+            )
+            plot_polygon(
+                ax, car_polygon, facecolor="red", edgecolor="darkred", alpha=0.6
+            )
+            ax.set_aspect("equal", "box")
+            plt.show()
