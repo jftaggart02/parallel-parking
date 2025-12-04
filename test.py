@@ -44,6 +44,7 @@ def configure_test_env() -> ParkingEnv:
         car_params=car_params,
         render_mode="human",
         render_in_original_frame=True,
+        show_lidar_rays=False,
     )
     return env
 
@@ -57,6 +58,12 @@ def test_reset_and_render() -> None:
     print(
         f"Initial Position: ({obs.item(0)}, {obs.item(1)}). Orientation: {math.degrees(obs.item(2))} degrees"
     )
+
+    # Print lidar measurements
+    lidar_measurements = obs[5 : 5 + env._car_params.num_lidar_meas]
+    print("LIDAR Measurements:")
+    for distance in lidar_measurements:
+        print(f"Distance: {distance:.2f} meters")
 
     input("Press Enter to continue...")
 
@@ -73,7 +80,7 @@ def test_driving() -> None:
     while not done:
         print(f"Current Time: {current_time:.2f} seconds")
         if current_time < 3.0:
-            action = np.array([1.0, math.radians(10.0)])
+            action = np.array([0.5, math.radians(10.0)])
         elif current_time < 7.0:
             action = np.array([-1.0, math.radians(-10.0)])
         elif current_time > 10.0:

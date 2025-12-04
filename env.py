@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 import math
-from typing import Any, cast
+from typing import Any, cast, TypeVar
 
 import gymnasium as gym
 from gymnasium.core import RenderFrame
@@ -92,9 +92,12 @@ class EnvironmentParams:
     orient_tolerance: float
 
 
+T = TypeVar("T", Polygon, LineString)
+
+
 def transform_to_new_frame(
-    x: float, y: float, theta: float, polys: list[Polygon], inv: bool
-) -> list[Polygon]:
+    x: float, y: float, theta: float, geoms: list[T], inv: bool
+) -> list[T]:
     """Transform a list of polygons to a new coordinate frame.
 
     Args
@@ -105,21 +108,21 @@ def transform_to_new_frame(
             Y coordinate of the new frame's origin wrt the old frame
         theta: float
             Rotation angle of the new frame in radians clockwise from x-axis of the old frame
-        polys: list[Polygon]
-            List of Shapely Polygons to be transformed
+        geoms: list[T]
+            Sequence of Shapely geometries to be transformed
         inv: bool
             If True, perform the inverse transformation (from new frame to old frame). If False, perform the forward transformation (from old frame to new frame).
 
     Returns
     -------
-        list[Polygon]
+        list[T]
             List of transformed Shapely Polygons
     """
     if inv:
-        transformed_polys = [
+        transformed_geoms = [
             translate(
                 rotate(
-                    poly,
+                    geom,
                     theta,
                     origin=(0, 0),
                     use_radians=True,
@@ -127,13 +130,13 @@ def transform_to_new_frame(
                 xoff=x,
                 yoff=y,
             )
-            for poly in polys
+            for geom in geoms
         ]
-        return transformed_polys
-    transformed_polys = [
+        return transformed_geoms
+    transformed_geoms = [
         rotate(
             translate(
-                poly,
+                geom,
                 xoff=-x,
                 yoff=-y,
             ),
@@ -141,9 +144,9 @@ def transform_to_new_frame(
             origin=(0, 0),
             use_radians=True,
         )
-        for poly in polys
+        for geom in geoms
     ]
-    return transformed_polys
+    return transformed_geoms
 
 
 def get_car_polygon(
@@ -329,6 +332,43 @@ def get_wheel_polygons(
     return rotated_translated_wheels
 
 
+def get_lidar_rays(
+    x: float,
+    y: float,
+    orientation: float,
+    rear_axle_offset: float,
+    lidar_meas: np.ndarray,
+) -> list[LineString]:
+    """Get lines representing the LIDAR rays based on the car's position and orientation.
+
+    Args
+    ----
+        x: float
+            X position of the rear axle of the car
+        y: float
+            Y position of the rear axle of the car
+        orientation: float
+            Orientation of the car in radians wrt the positive x-axis
+        rear_axle_offset: float
+            Offset of the rear axle from the car's center
+        lidar_meas: np.ndarray
+            Array of LIDAR measurements
+    """
+
+    rays = []
+    car_center = Point(compute_car_center(x, y, orientation, rear_axle_offset))
+    num_meas = lidar_meas.shape[0]
+    for i in range(num_meas):
+        angle = orientation + i * 2 * math.pi / num_meas
+        ray_end = Point(
+            car_center.x + lidar_meas[i] * math.cos(angle),
+            car_center.y + lidar_meas[i] * math.sin(angle),
+        )
+        ray = LineString([car_center, ray_end])
+        rays.append(ray)
+    return rays
+
+
 def compute_car_center(
     rear_axle_x: float,
     rear_axle_y: float,
@@ -476,7 +516,7 @@ def closest_intersection_distance(
             The distance to the closest intersection point if any, otherwise None
     """
     ray = LineString([origin, end])
-    inter = ray.intersection(polygon)
+    inter = ray.intersection(polygon.boundary)
 
     # If there is no intersection, return None
     if inter.is_empty:
@@ -687,6 +727,26 @@ def plot_polygon(ax: plt.Axes, poly: Polygon, **kwargs: Any) -> None:
     ax.add_patch(patch)
 
 
+def plot_linestring(ax: plt.Axes, line: LineString, **kwargs: Any) -> None:
+    """Plot a Shapely LineString on a Matplotlib Axes.
+
+    Args
+    ----
+        ax: plt.Axes
+            Matplotlib Axes to plot on
+        line: LineString
+            Shapely LineString to plot
+        **kwargs: Any
+            Additional keyword arguments passed to Matplotlib plot
+    """
+
+    if line.is_empty:
+        return
+
+    x, y = line.xy
+    ax.plot(x, y, **kwargs)
+
+
 class ParkingEnv(gym.Env):
     """A car parking environment for reinforcement learning."""
 
@@ -696,6 +756,7 @@ class ParkingEnv(gym.Env):
         env_params: EnvironmentParams,
         render_mode: str | None = None,
         render_in_original_frame: bool = True,
+        show_lidar_rays: bool = False,
     ):
         """Initialize the parallel parking environment.
 
@@ -705,12 +766,19 @@ class ParkingEnv(gym.Env):
                 Physical and dynamic parameters of the car
             env_params: EnvironmentParams
                 Parameters defining the environment
+            render_mode: str | None
+                The render mode to use. Supported modes are: None, "human", "rgb_array
+            render_in_original_frame: bool
+                If True, render the environment in the original coordinate frame. If False, render in the transformed frame where the desired parking spot is at the origin and aligned with the x-axis.
+            show_lidar_rays: bool
+                If True, render the LIDAR rays in the visualization.
         """
 
         super().__init__()
 
         self.render_mode = render_mode
         self._render_in_original_frame = render_in_original_frame
+        self._show_lidar_rays = show_lidar_rays
 
         # Store parameters
         self._car_params = car_params
@@ -735,14 +803,14 @@ class ParkingEnv(gym.Env):
             x=env_params.desired_position.x,
             y=env_params.desired_position.y,
             theta=env_params.desired_orientation,
-            polys=env_params.obstacles,
+            geoms=env_params.obstacles,
             inv=False,
         )
         self._env_boundary = transform_to_new_frame(
             x=env_params.desired_position.x,
             y=env_params.desired_position.y,
             theta=env_params.desired_orientation,
-            polys=[env_boundary],
+            geoms=[env_boundary],
             inv=False,
         )[0]
 
@@ -969,34 +1037,53 @@ class ParkingEnv(gym.Env):
             wheel_thickness=self._car_params.wheel_thickness,
         )
 
+        # Get LIDAR rays
+        if self._show_lidar_rays:
+            lidar_rays = get_lidar_rays(
+                x=self._state[0],
+                y=self._state[1],
+                orientation=self._state[2],
+                rear_axle_offset=self._car_params.rear_axle_offset,
+                lidar_meas=self._lidar_meas,
+            )
+        else:
+            lidar_rays = []
+
         # Rotate and translate the environment back to the original coordinate frame for rendering
         if self._render_in_original_frame:
             inv_obstacles = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
-                polys=self._obstacles,
+                geoms=self._obstacles,
                 inv=True,
             )
             inv_env_boundary = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
-                polys=[self._env_boundary],
+                geoms=[self._env_boundary],
                 inv=True,
             )[0]
             inv_car_polygon = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
-                polys=[car_polygon],
+                geoms=[car_polygon],
                 inv=True,
             )[0]
             bl, br, fl, fr = transform_to_new_frame(
                 x=self._desired_position.x,
                 y=self._desired_position.y,
                 theta=self._desired_orientation,
-                polys=wheels,
+                geoms=wheels,
+                inv=True,
+            )
+            inv_rays = transform_to_new_frame(
+                x=self._desired_position.x,
+                y=self._desired_position.y,
+                theta=self._desired_orientation,
+                geoms=lidar_rays,
                 inv=True,
             )
         else:
@@ -1004,6 +1091,7 @@ class ParkingEnv(gym.Env):
             inv_env_boundary = self._env_boundary
             inv_car_polygon = car_polygon
             bl, br, fl, fr = wheels
+            inv_rays = lidar_rays
 
         # Draw environment and obstacles
         plot_polygon(ax, inv_env_boundary, facecolor="none", edgecolor="black")
@@ -1018,6 +1106,9 @@ class ParkingEnv(gym.Env):
         plot_polygon(ax, br, facecolor="black", edgecolor="dimgray")
         plot_polygon(ax, fl, facecolor="blue", edgecolor="lightblue")
         plot_polygon(ax, fr, facecolor="blue", edgecolor="lightblue")
+
+        for ray in inv_rays:
+            plot_linestring(ax, ray, color="green", linewidth=1.0, alpha=0.5)
 
         ax.set_aspect("equal", "box")
         ax.relim()
