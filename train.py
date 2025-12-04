@@ -14,33 +14,43 @@ from stable_baselines3.common.vec_env import SubprocVecEnv
 import gymnasium as gym
 
 
-def make_subproc_env(
+def make_training_env(
     env_cls: type[Env],
+    env_kwargs: dict[str, Any] | None = None,
     num_envs: int = 8,
     max_episode_steps: int | None = None,
-    **kwargs: Any,
 ) -> SubprocVecEnv:
-    """Make a vectorized environment with multiple parallel instances.
+    """Make a training environment with:
+    - SubprocVecEnv for parallel environments
+    - Monitor wrapper for episode statistics
+    - TimeLimit wrapper for maximum episode steps
 
     Args
     ----
         env_cls: type[Env]
             The environment class to instantiate.
+        env_kwargs: dict[str, Any] | None
+            Keyword arguments passed to the environment constructor
         num_envs: int
             Number of parallel environment instances
         max_episode_steps: int | None
             Maximum number of steps per episode. If None, no limit is applied.
-        **kwargs: Any
-            Additional keyword arguments passed to the environment constructor
+
+    Returns
+    -------
+        SubprocVecEnv
+            The vectorized environment instance
     """
 
     def make_env() -> gym.Env:
         if max_episode_steps is not None:
             return Monitor(
-                TimeLimit(env_cls(**kwargs), max_episode_steps=max_episode_steps)
+                TimeLimit(
+                    env_cls(**(env_kwargs or {})), max_episode_steps=max_episode_steps
+                )
             )
         else:
-            return Monitor(env_cls(**kwargs))
+            return Monitor(env_cls(**(env_kwargs or {})))
 
     return SubprocVecEnv([make_env for _ in range(num_envs)])
 
@@ -74,7 +84,7 @@ def sample_hyperparams(trial: optuna.trial.Trial) -> dict[str, Any]:
         # "normalize_advantage": trial.suggest_categorical(
         #     "normalize_advantage", [True, False]
         # ),
-        "target_kl": trial.suggest_float("target_kl", 0.003, 0.03),
+        # "target_kl": trial.suggest_float("target_kl", 0.003, 0.03),
         "vf_coef": trial.suggest_categorical("vf_coef", [0.5, 1.0]),
     }
 

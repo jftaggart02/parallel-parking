@@ -5,82 +5,107 @@ from train import train_model, tune_hyperparams, visualize_trained_model
 from diagnostics import plot_from_csv
 from scenarios import standard_parking_scenario, standard_car
 from parking_env import ParkingEnv
-from train import make_subproc_env
+from train import make_training_env
 from reward_functions import standard_parking_reward
 
 
-def tune_regular_parking_agent():
-    env_params = standard_parking_scenario()
-    car_params = standard_car()
+def main():
 
-    env_args = {
-        "env_cls": ParkingEnv,
-        "num_envs": 8,
-        "max_episode_steps": 500,
-        "car_params": car_params,
-        "env_params": env_params,
+    # Environment parameters to keep constant over tuning/training/evaluation/visualization
+    ENV_ARGS = {
+        "car_params": standard_car(),
+        "env_params": standard_parking_scenario(),
         "reward_function": standard_parking_reward,
         "timestep": 0.1,
     }
 
-    hyperparams = tune_hyperparams(
-        env_factory=make_subproc_env,
-        env_args=env_args,
-        num_eval_episodes=5,
-        timesteps_per_trial=100_000,
-        num_trials=20,
-        log_base_dir="logs/regular_parking/tuning",
-    )
+    # Parameters for the vectorized tuning and training environment only
+    TRAINING_ARGS = {
+        "env_cls": ParkingEnv,
+        "env_kwargs": ENV_ARGS,
+        "num_envs": 8,
+        "max_episode_steps": 200,
+    }
 
-    with open("logs/regular_parking/tuning/best_hyperparams.pkl", "wb") as f:
-        pickle.dump(hyperparams, f)
+    # Parameters for evaluation only
+    NUM_EVAL_EPISODES = 20
 
+    # Parameters for visualization only
+    RENDER_ARGS = {
+        "render_mode": "human",
+        "render_in_original_frame": True,
+        "show_lidar_rays": True,
+    }
 
-def train_regular_parking_agent():
-    env_params = standard_parking_scenario()
-    car_params = standard_car()
+    # Filepaths
+    MODEL_SAVE_PATH = "models/regular_parking/trained_model.zip"
+    HYPERPARAMS_SAVE_PATH = "hyperparams/regular_parking/best_hyperparams.pkl"
+    TUNING_LOG_DIR = "logs/regular_parking/tuning"
+    TRAINING_LOG_DIR = "logs/regular_parking/training"
 
-    env = make_subproc_env(
-        env_cls=ParkingEnv,
-        num_envs=8,
-        max_episode_steps=500,
-        car_params=car_params,
-        env_params=env_params,
-        reward_function=standard_parking_reward,
-        timestep=0.1,
-    )
+    # Control which stages to run
+    TUNE = False
+    TRAIN = False
+    PLOT = False
+    EVALUATE = False
+    VISUALIZE = True
 
-    with open("logs/regular_parking/tuning/best_hyperparams.pkl", "rb") as f:
-        hyperparams = pickle.load(f)
+    if TUNE:
+        hyperparams = tune_hyperparams(
+            env_factory=make_training_env,
+            env_args=TRAINING_ARGS,
+            num_eval_episodes=5,
+            timesteps_per_trial=100_000,
+            num_trials=20,
+            log_base_dir=TUNING_LOG_DIR,
+        )
 
-    train_model(
-        env=env,
-        hyperparams=hyperparams,
-        log_dir="logs/regular_parking/training",
-        model_save_path="models/regular_parking/trained_model.zip",
-        total_timesteps=500_000,
-    )
+        with open(HYPERPARAMS_SAVE_PATH, "wb") as f:
+            pickle.dump(hyperparams, f)
 
-    env.close()
+    if TRAIN:
+        with open(HYPERPARAMS_SAVE_PATH, "rb") as f:
+            hyperparams = pickle.load(f)
 
+        training_env = make_training_env(**TRAINING_ARGS)
 
-def visualize_regular_parking_agent():
-    car_params = standard_car()
-    env_params = standard_parking_scenario()
-    env = ParkingEnv(
-        car_params=car_params,
-        env_params=env_params,
-        render_mode="human",
-        reward_function=standard_parking_reward,
-        timestep=0.1,
-    )
+        train_model(
+            env=training_env,
+            hyperparams=hyperparams,
+            log_dir=TRAINING_LOG_DIR,
+            model_save_path=MODEL_SAVE_PATH,
+            total_timesteps=500_000,
+        )
 
-    visualize_trained_model(
-        env, "models/regular_parking/trained_model.zip", step=True, debug=True
-    )
+    if PLOT:
+        plot_from_csv(
+            TRAINING_LOG_DIR,
+        )
+
+    if EVALUATE:
+        eval_env = ParkingEnv(
+            **ENV_ARGS,
+        )
+
+        model_reward, std_reward = evaluate_policy(
+            model_path=MODEL_SAVE_PATH,
+            env=eval_env,
+            n_eval_episodes=NUM_EVAL_EPISODES,
+            render=False,
+        )
+
+        print(
+            f"Mean reward over {NUM_EVAL_EPISODES} episodes: {model_reward} +/- {std_reward}"
+        )
+
+    if VISUALIZE:
+        viz_env = ParkingEnv(
+            **ENV_ARGS,
+            **RENDER_ARGS,
+        )
+
+        visualize_trained_model(viz_env, MODEL_SAVE_PATH, step=True, debug=True)
 
 
 if __name__ == "__main__":
-    # tune_regular_parking_agent()
-    # train_regular_parking_agent()
-    visualize_regular_parking_agent()
+    main()
