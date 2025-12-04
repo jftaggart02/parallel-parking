@@ -7,6 +7,7 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.logger import configure
 from stable_baselines3.common.vec_env import VecEnv
 from stable_baselines3.common.evaluation import evaluate_policy
+from gymnasium import Env
 
 
 def sample_hyperparams(trial: optuna.trial.Trial) -> dict[str, Any]:
@@ -151,3 +152,46 @@ def train_model(
     # Save model for later use
     model.save(model_save_path)
     print(f"Model saved to {model_save_path}")
+
+
+def visualize_trained_model(
+    env: Env, model_path: str, step: bool = False, debug: bool = False
+) -> None:
+    """Visualize a trained PPO model in the given environment.
+
+    Args
+    ----
+        env: Env
+            The environment to visualize the model in.
+        model_path: str
+            The path to the trained model.
+        step: bool
+            If True, wait for user input between each step.
+        debug: bool
+            If True, print debug information during visualization.
+    """
+
+    model = PPO.load(model_path, env=env, device="cpu")
+
+    obs, _ = env.reset()
+    done = False
+    env.render()
+
+    input("Press Enter to start visualization...")
+
+    reward_total = 0.0
+
+    while not done:
+        action, _ = model.predict(obs, deterministic=True)
+        obs, reward, terminated, truncated, _ = env.step(action)
+        done = terminated or truncated
+        reward_total += float(reward)
+        if step:
+            input("Press Enter for next step...")
+            if debug:
+                print(f"action: {action}, obs: {obs}, reward: {reward}, done: {done}")
+        env.render()
+
+    print(f"Total episode reward: {reward_total}")
+
+    input("Press Enter to exit visualization...")
