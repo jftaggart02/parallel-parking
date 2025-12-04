@@ -16,6 +16,9 @@ from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import SubprocVecEnv
 
 
+# Dataclasses
+
+
 @dataclass
 class CarParams:
     """Parameters defining the physical and dynamic properties of the car.
@@ -95,6 +98,8 @@ class EnvironmentParams:
     pos_tolerance: float
     orient_tolerance: float
 
+
+# Geometric utility functions
 
 T = TypeVar("T", Polygon, LineString)
 
@@ -437,6 +442,59 @@ def detect_collision(
     return False
 
 
+def closest_intersection_distance(
+    origin: Point, end: Point, polygon: Polygon
+) -> float | None:
+    """Compute the distance to the closest intersection point between a ray and a polygon.
+
+    Args
+    ----
+        origin: Point
+            Origin point of the ray
+        end: Point
+            End point of the ray
+        polygon: Polygon
+            A Shapely Polygon to check for intersection
+
+    Returns
+    -------
+        intersection: float | None
+            The distance to the closest intersection point if any, otherwise None
+    """
+    ray = LineString([origin, end])
+    inter = ray.intersection(polygon.boundary)
+
+    # If there is no intersection, return None
+    if inter.is_empty:
+        return None
+
+    # Convert intersection geometry to list of points
+    if isinstance(inter, Point):
+        points = [inter]
+    elif isinstance(inter, MultiPoint):
+        points = list(inter.geoms)
+    elif isinstance(inter, GeometryCollection):
+        points = [geom for geom in inter.geoms if isinstance(geom, Point)]
+        if not points:
+            return None
+    elif isinstance(inter, LineString):
+        points = [Point(coord) for coord in inter.coords]
+    else:
+        raise TypeError(f"Unexpected intersection geometry type: {type(inter)}")
+
+    # Compute distances from the ray origin
+    dists = [
+        np.linalg.norm(np.array(p.coords[0]) - np.array(origin.coords[0]))
+        for p in points
+    ]
+
+    # Return the closest intersection point
+    return float(np.min(dists))
+
+
+# Environment specific utility functions
+
+
 def sample_initial_pose(
     env_boundary: Polygon,
     obstacles: list[Polygon],
@@ -498,77 +556,6 @@ def sample_initial_pose(
         )
 
     return state
-
-
-def closest_intersection_distance(
-    origin: Point, end: Point, polygon: Polygon
-) -> float | None:
-    """Compute the distance to the closest intersection point between a ray and a polygon.
-
-    Args
-    ----
-        origin: Point
-            Origin point of the ray
-        end: Point
-            End point of the ray
-        polygon: Polygon
-            A Shapely Polygon to check for intersection
-
-    Returns
-    -------
-        intersection: float | None
-            The distance to the closest intersection point if any, otherwise None
-    """
-    ray = LineString([origin, end])
-    inter = ray.intersection(polygon.boundary)
-
-    # If there is no intersection, return None
-    if inter.is_empty:
-        return None
-
-    # Convert intersection geometry to list of points
-    if isinstance(inter, Point):
-        points = [inter]
-    elif isinstance(inter, MultiPoint):
-        points = list(inter.geoms)
-    elif isinstance(inter, GeometryCollection):
-        points = [geom for geom in inter.geoms if isinstance(geom, Point)]
-        if not points:
-            return None
-    elif isinstance(inter, LineString):
-        points = [Point(coord) for coord in inter.coords]
-    else:
-        raise TypeError(f"Unexpected intersection geometry type: {type(inter)}")
-
-    # Compute distances from the ray origin
-    dists = [
-        np.linalg.norm(np.array(p.coords[0]) - np.array(origin.coords[0]))
-        for p in points
-    ]
-
-    # Return the closest intersection point
-    return float(np.min(dists))
-
-
-def clamp(x: float, lo: float, hi: float) -> float:
-    """Clamp x to the inclusive range [lo, hi]."""
-    return max(lo, min(x, hi))
-
-
-def normalize_angle(theta: float) -> float:
-    """Normalize angle to the range [-pi, pi].
-
-    Args
-    ----
-        theta: float
-            Angle in radians
-
-    Returns
-    -------
-        float
-            Normalized angle in radians within [-pi, pi]
-    """
-    return math.atan2(math.sin(theta), math.cos(theta))
 
 
 def compute_state_update(
@@ -711,6 +698,33 @@ def calculate_reward(obs: np.ndarray, within_tolerance: bool, collision: bool) -
     return reward
 
 
+# General Utility Functions
+
+
+def clamp(x: float, lo: float, hi: float) -> float:
+    """Clamp x to the inclusive range [lo, hi]."""
+    return max(lo, min(x, hi))
+
+
+def normalize_angle(theta: float) -> float:
+    """Normalize angle to the range [-pi, pi].
+
+    Args
+    ----
+        theta: float
+            Angle in radians
+
+    Returns
+    -------
+        float
+            Normalized angle in radians within [-pi, pi]
+    """
+    return math.atan2(math.sin(theta), math.cos(theta))
+
+
+# Plotting Utility Functions
+
+
 def plot_polygon(ax: plt.Axes, poly: Polygon, **kwargs: Any) -> None:
     """Plot a Shapely Polygon on a Matplotlib Axes.
 
@@ -749,6 +763,9 @@ def plot_linestring(ax: plt.Axes, line: LineString, **kwargs: Any) -> None:
 
     x, y = line.xy
     ax.plot(x, y, **kwargs)
+
+
+# Environment Class
 
 
 class ParkingEnv(gym.Env):
