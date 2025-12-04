@@ -1,0 +1,10 @@
+gymnasium
+swig
+stable-baselines3[extra]
+pandas
+matplotlib
+pandas-stubs
+optuna
+sb3-contrib
+shapely
+types-shapely
