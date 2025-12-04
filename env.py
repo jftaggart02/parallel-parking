@@ -1,10 +1,9 @@
 from dataclasses import dataclass
 import math
-import random
 
 import gymnasium as gym
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point, Polygon, LineString, MultiPoint, GeometryCollection
 from shapely.affinity import translate, rotate
 
 
@@ -133,6 +132,51 @@ def get_car_polygon(
     return Polygon(rotated_corners)
 
 
+def closest_intersection(origin: Point, end: Point, polygon: Polygon) -> Point | None:
+    """Compute the closest intersection point between a ray and a polygon.
+
+    Args
+    ----
+        ray: LineString
+            A Shapely LineString representing the ray
+        polygon: Polygon
+            A Shapely Polygon to check for intersection
+
+    Returns
+    -------
+        intersection: Point | None
+            The closest intersection point if any, otherwise None
+    """
+    ray = LineString([origin, end])
+    inter = ray.intersection(polygon)
+
+    if inter.is_empty:
+        return None
+
+    # Convert intersection geometry to list of points
+    if isinstance(inter, Point):
+        points = [inter]
+    elif isinstance(inter, MultiPoint):
+        points = list(inter.geoms)
+    elif isinstance(inter, GeometryCollection):
+        points = [geom for geom in inter.geoms if isinstance(geom, Point)]
+        if not points:
+            return None
+    elif isinstance(inter, LineString):
+        points = [Point(coord) for coord in inter.coords]
+    else:
+        raise TypeError(f"Unexpected intersection geometry type: {type(inter)}")
+
+    # Compute distances from the ray origin
+    dists = [
+        np.linalg.norm(np.array(p.coords[0]) - np.array(origin.coords[0]))
+        for p in points
+    ]
+
+    # Return the closest intersection point
+    return points[np.argmin(dists)]
+
+
 class ParkingEnv(gym.Env):
     """A car parking environment for reinforcement learning."""
 
@@ -227,8 +271,8 @@ class ParkingEnv(gym.Env):
         obs = np.concatenate((self._state, self._lidar_meas)).astype(np.float32)
 
         # Transform the observation position from rear axle to center of car
-        obs[0] = obs[0] + self._car_params.rear_axle_offset * math.cos(obs[2])
-        obs[1] = obs[1] + self._car_params.rear_axle_offset * math.sin(obs[2])
+        obs[0] += self._car_params.rear_axle_offset * math.cos(obs[2])
+        obs[1] += self._car_params.rear_axle_offset * math.sin(obs[2])
 
         return obs
 
@@ -300,3 +344,76 @@ class ParkingEnv(gym.Env):
             )
 
         return self._get_obs(), self._get_info()
+
+    def step(self, action: np.ndarray) -> tuple[np.ndarray, float, bool, bool, dict]:
+        """Take a step in the environment using the given action.
+
+        Args
+        ----
+            action: np.ndarray
+                Action to take in the environment
+
+        Returns
+        -------
+            obs: np.ndarray
+                Observation after taking the action
+            reward: float
+                Reward received after taking the action
+            terminated: bool
+                Whether the episode has terminated
+            truncated: bool
+                Whether the episode has been truncated
+            info: dict
+                Additional information about the environment
+        """
+
+        # First, update the state using a simple kinematic bicycle model
+        wheel_base = (
+            self._car_params.front_axle_offset + self._car_params.rear_axle_offset
+        )
+        state_derivative = np.array([0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        state_derivative[0] = self._state[3] * math.cos(self._state[2])
+        state_derivative[1] = self._state[3] * math.sin(self._state[2])
+        state_derivative[2] = self._state[3] / wheel_base * math.tan(self._state[4])
+        state_derivative[3] = action[0]
+        state_derivative[4] = action[1]
+        self._state += state_derivative * self._timestep
+
+        # Next, update the LIDAR measurements
+        angles = [
+            self._state[2] + i * 2 * math.pi / self._car_params.num_lidar_meas
+            for i in range(self._car_params.num_lidar_meas)
+        ]
+
+        car_center = Point(
+            self._state[0]
+            + self._car_params.rear_axle_offset * math.cos(self._state[2]),
+            self._state[1]
+            + self._car_params.rear_axle_offset * math.sin(self._state[2]),
+        )
+
+        for i, angle in enumerate(angles):
+            ray_end = Point(
+                car_center.x + self._car_params.lidar_range * math.cos(angle),
+                car_center.y + self._car_params.lidar_range * math.sin(angle),
+            )
+            ray = LineString([car_center, ray_end])
+
+            min_distance = self._car_params.lidar_range
+
+            # Check intersection with environment boundary
+            if ray.intersects(self._env_boundary.exterior):
+                intersection_point = ray.intersection(self._env_boundary.exterior)
+                distance = car_center.distance(intersection_point)
+                min_distance = min(min_distance, distance)
+
+            # Check intersection with obstacles
+            for obstacle in self._obstacles:
+                if ray.intersects(obstacle.exterior):
+                    intersection_point = ray.intersection(obstacle.exterior)
+                    distance = car_center.distance(intersection_point)
+                    min_distance = min(min_distance, distance)
+
+            self._lidar_meas[i] = min_distance
+
+        raise NotImplementedError("Step function not yet implemented")
