@@ -44,8 +44,8 @@ EVAL_EPISODES = 1
 RENDER = True
 
 # Filepaths
-SCENARIO_NAME = "perp_parking/phase_2/"
-INPUT_MODEL_DIR = f"models/perp_parking/phase_1/"
+SCENARIO_NAME = "perp_parking/phase_3/"
+INPUT_MODEL_DIR = f"models/perp_parking/phase_2/"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 

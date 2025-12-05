@@ -76,7 +76,7 @@ def perpendicular_parking_scenario(
         ),
         desired_orientation=0.0,
         obstacles=obstacles,
-        pos_tolerance=2.5,
+        pos_tolerance=0.5,
         orient_tolerance=math.radians(180),
         veloc_tolerance=np.inf,
         initial_position_bounds=make_rectangle(
