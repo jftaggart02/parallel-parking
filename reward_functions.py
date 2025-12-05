@@ -33,6 +33,9 @@ def perpendicular_parking_reward(
         print("Collision occurred!")
     elif goal_reached:
         reward += 100.0
+
+        reward -= abs(normalize_angle(obs[2])) * 50.0
+
         print("Goal reached!")
 
     return reward

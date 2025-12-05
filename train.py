@@ -25,14 +25,14 @@ TIMESTEP = 0.1  # seconds
 MAX_TIME = 30.0  # seconds
 MAX_EPISODE_STEPS = int(MAX_TIME / TIMESTEP)
 TRAINING_HYPERPARAMS: dict[str, Any] = {
-    "learning_rate": 0.0003,
+    "learning_rate": 0.0001,
     "n_steps": 2048,
     "batch_size": 64,
     "n_epochs": 10,
     "gamma": 0.99,
     "gae_lambda": 0.95,
-    "clip_range": 0.2,
-    "ent_coef": 0.1,
+    "clip_range": 0.1,
+    "ent_coef": 0.01,
     "vf_coef": 0.5,
     "max_grad_norm": 0.5,
 }
@@ -44,8 +44,8 @@ EVAL_EPISODES = 1
 RENDER = True
 
 # Filepaths
-SCENARIO_NAME = "perp_parking/phase_3/"
-INPUT_MODEL_DIR = f"models/perp_parking/phase_2/"
+SCENARIO_NAME = "perp_parking/phase_4/"
+INPUT_MODEL_DIR = f"models/perp_parking/phase_3/"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 
