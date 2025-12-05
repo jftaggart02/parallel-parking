@@ -11,6 +11,23 @@ from reward_functions import standard_parking_reward
 # Pre-made Scenarios
 
 
+def go_to_goal_scenario() -> EnvironmentParams:
+    env_params = EnvironmentParams(
+        env_width=30,
+        env_height=30,
+        desired_position=Point(25, 25),
+        desired_orientation=0.0,
+        obstacles=[],
+        pos_tolerance=4.0,
+        orient_tolerance=math.radians(180.0),
+        veloc_tolerance=np.inf,
+        initial_position_bounds=make_rectangle(Point(2, 2), Point(8, 8)),
+        initial_orientation_bounds=(math.radians(0), math.radians(0)),
+    )
+
+    return env_params
+
+
 def standard_parking_scenario() -> EnvironmentParams:
     standard_car_width = 1.83
     standard_car_length = 4.57
@@ -66,23 +83,6 @@ def standard_parking_scenario() -> EnvironmentParams:
     return env_params
 
 
-def go_to_goal_scenario() -> EnvironmentParams:
-    env_params = EnvironmentParams(
-        env_width=30,
-        env_height=30,
-        desired_position=Point(20, 20),
-        desired_orientation=0.0,
-        obstacles=[],
-        pos_tolerance=5.0,
-        orient_tolerance=math.radians(180.0),
-        veloc_tolerance=np.inf,
-        initial_position_bounds=make_rectangle(Point(0, 0), Point(6, 6)),
-        initial_orientation_bounds=(math.radians(0), math.radians(0)),
-    )
-
-    return env_params
-
-
 # Pre-made Vehicles
 
 
@@ -117,11 +117,7 @@ def standard_car(mode: Literal["parking", "highway"] = "parking") -> CarParams:
 # Visualization
 
 
-def visualize_scenario(
-    car_fcn: Callable[[], CarParams], env_fcn: Callable[[], EnvironmentParams]
-) -> None:
-    car_params = car_fcn()
-    env_params = env_fcn()
+def visualize_scenario(car_params: CarParams, env_params: EnvironmentParams) -> None:
     env = ParkingEnv(
         car_params=car_params,
         env_params=env_params,
@@ -139,4 +135,4 @@ def visualize_scenario(
 
 
 if __name__ == "__main__":
-    visualize_scenario(standard_car, standard_parking_scenario)
+    visualize_scenario(standard_car("parking"), go_to_goal_scenario())
