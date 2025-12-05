@@ -45,7 +45,7 @@ RENDER = True
 
 # Filepaths
 SCENARIO_NAME = "perp_parking/phase_1"
-INPUT_MODEL_DIR = f"models/perp_parking/phase_1/"
+INPUT_MODEL_DIR = f"na"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 

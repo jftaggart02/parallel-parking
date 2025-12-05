@@ -28,19 +28,12 @@ def perpendicular_parking_reward(
 
     reward = 0.0
 
-    dist_to_goal = math.hypot(obs[0], obs[1])
-    reward -= 0.01 * dist_to_goal
-
-    # Penalize for each timestep taken
-    reward -= 0.1
-
-    if goal_reached:
-        reward += 100.0
-        print("Goal reached!")
-
     if collision:
         reward -= 100.0
         print("Collision occurred!")
+    elif goal_reached:
+        reward += 100.0
+        print("Goal reached!")
 
     return reward
 
