@@ -36,6 +36,11 @@ def perpendicular_parking_reward(
 
         reward -= abs(normalize_angle(obs[2])) * 50.0
 
+        speed_mag = abs(obs[3])
+        print(f"Speed magnitude at goal: {speed_mag}")
+        if speed_mag > 0.1:
+            reward -= (speed_mag) * 10.0
+
         print("Goal reached!")
 
     return reward

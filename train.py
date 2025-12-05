@@ -36,7 +36,7 @@ TRAINING_HYPERPARAMS: dict[str, Any] = {
     "vf_coef": 0.5,
     "max_grad_norm": 0.5,
 }
-TRAINING_TIMESTEPS = 50_000
+TRAINING_TIMESTEPS = 100_000
 TRAIN_EXISTING_MODEL = True
 
 # Evaluation params
@@ -44,8 +44,8 @@ EVAL_EPISODES = 1
 RENDER = True
 
 # Filepaths
-SCENARIO_NAME = "perp_parking/phase_4/"
-INPUT_MODEL_DIR = f"models/perp_parking/phase_3/"
+SCENARIO_NAME = "perp_parking/phase_5/"
+INPUT_MODEL_DIR = f"models/perp_parking/phase_4/"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 
@@ -156,6 +156,8 @@ if EVALUATE:
     )
 
     print(f"Mean reward over {EVAL_EPISODES} episodes: {mean_reward} +/- {std_reward}")
+
+    input("Press Enter to continue...")
 
 
 # ------------
