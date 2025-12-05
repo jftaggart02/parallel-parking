@@ -28,7 +28,7 @@ def go_to_goal_scenario() -> EnvironmentParams:
     return env_params
 
 
-def standard_parking_scenario(
+def perpendicular_parking_scenario(
     mode: Literal["standard", "easy"] = "standard",
 ) -> EnvironmentParams:
     standard_car_width = 1.83
@@ -211,4 +211,6 @@ def visualize_scenario(car_params: CarParams, env_params: EnvironmentParams) -> 
 
 
 if __name__ == "__main__":
-    visualize_scenario(standard_car("parking"), standard_parking_scenario("standard"))
+    visualize_scenario(
+        standard_car("parking"), perpendicular_parking_scenario("standard")
+    )

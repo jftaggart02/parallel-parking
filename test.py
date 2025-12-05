@@ -1,7 +1,7 @@
 import math
 
 import numpy as np
-from scenarios import standard_parking_scenario, standard_car
+from scenarios import perpendicular_parking_scenario, standard_car
 from reward_functions import standard_parking_reward
 from parking_env import ParkingEnv
 
@@ -9,7 +9,7 @@ from parking_env import ParkingEnv
 def test_reset_and_render() -> None:
 
     car_params = standard_car()
-    env_params = standard_parking_scenario()
+    env_params = perpendicular_parking_scenario()
 
     env = ParkingEnv(
         env_params=env_params,
@@ -38,7 +38,7 @@ def test_reset_and_render() -> None:
 
 def test_driving() -> None:
     car_params = standard_car("parking")
-    env_params = standard_parking_scenario("standard")
+    env_params = perpendicular_parking_scenario("standard")
     env = ParkingEnv(
         env_params=env_params,
         car_params=car_params,
