@@ -37,7 +37,7 @@ TRAINING_HYPERPARAMS: dict[str, Any] = {
     "max_grad_norm": 0.5,
 }
 TRAINING_TIMESTEPS = 50_000
-TRAIN_EXISTING_MODEL = False
+TRAIN_EXISTING_MODEL = True
 
 # Evaluation params
 EVAL_EPISODES = 1
@@ -51,8 +51,11 @@ LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 
 # Actions to take
 TRAIN = False
+EVALUATE = False
+PLOT = False
+# TRAIN = True
 EVALUATE = True
-PLOT = True
+# PLOT = True
 
 # ------------------------------
 # Create vectorized environments
@@ -99,6 +102,7 @@ eval_env = DummyVecEnv(
 if TRAIN:
 
     if TRAIN_EXISTING_MODEL:
+        print(f"Training existing model from {INPUT_MODEL_DIR}...")
         training_env_norm = VecNormalize.load(
             INPUT_MODEL_DIR + "vecnormalize.pkl", training_env
         )
@@ -109,6 +113,7 @@ if TRAIN:
             custom_objects=TRAINING_HYPERPARAMS,
         )
     else:
+        print("Training new model...")
         training_env_norm = VecNormalize(training_env, norm_obs=True, norm_reward=True)
         training_model = PPO(
             "MlpPolicy", training_env_norm, device="cpu", **TRAINING_HYPERPARAMS
@@ -158,6 +163,7 @@ if EVALUATE:
 # ------------
 
 if PLOT:
+    print(f"Plotting results from {LOG_DIR}...")
     plot_from_csv(
         LOG_DIR + "/progress.csv",
     )
