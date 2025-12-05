@@ -28,11 +28,20 @@ def go_to_goal_scenario() -> EnvironmentParams:
     return env_params
 
 
-def standard_parking_scenario() -> EnvironmentParams:
+def standard_parking_scenario(
+    mode: Literal["standard", "easy"] = "standard",
+) -> EnvironmentParams:
     standard_car_width = 1.83
     standard_car_length = 4.57
-    parking_stall_width = 2.6
-    parking_stall_height = 5.5
+    if mode == "standard":
+        parking_stall_width = 2.6
+        parking_stall_height = 5.5
+    elif mode == "easy":
+        parking_stall_width = 2.74
+        parking_stall_height = 6.1
+    else:
+        raise ValueError(f"Unknown mode '{mode}' for standard_parking_scenario")
+
     width_buffer = 0.5 * (parking_stall_width - standard_car_width)
     height_buffer = 0.5 * (parking_stall_height - standard_car_length)
     lane_width = 7.32
@@ -202,4 +211,4 @@ def visualize_scenario(car_params: CarParams, env_params: EnvironmentParams) -> 
 
 
 if __name__ == "__main__":
-    visualize_scenario(standard_car("parking"), parallel_parking_scenario("standard"))
+    visualize_scenario(standard_car("parking"), standard_parking_scenario("standard"))
