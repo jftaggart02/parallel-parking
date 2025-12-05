@@ -1,3 +1,4 @@
+import os
 import pickle
 import time
 from typing import Any
@@ -15,13 +16,13 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 from stable_baselines3.common.logger import configure
 
 # Environment params
-SCENARIO = perpendicular_parking_scenario("standard")
+SCENARIO = go_to_goal_scenario()
 CAR = standard_car("parking")
-REWARD_FCN = perpendicular_parking_reward
-TIMESTEP = 0.1
+REWARD_FCN = go_to_goal_reward
+TIMESTEP = 0.1  # seconds
 
 # Training params
-MAX_TIME = 60.0
+MAX_TIME = 30.0  # seconds
 MAX_EPISODE_STEPS = int(MAX_TIME / TIMESTEP)
 TRAINING_HYPERPARAMS: dict[str, Any] = {
     "learning_rate": 0.0003,
@@ -35,21 +36,21 @@ TRAINING_HYPERPARAMS: dict[str, Any] = {
     "vf_coef": 0.5,
     "max_grad_norm": 0.5,
 }
-TRAINING_TIMESTEPS = 1_000_000
+TRAINING_TIMESTEPS = 50_000
 TRAIN_EXISTING_MODEL = False
 
 # Evaluation params
-EVAL_EPISODES = 10
-RENDER = False
+EVAL_EPISODES = 1
+RENDER = True
 
 # Filepaths
-INPUT_MODEL_PATH = "models/ppo_parking_model.zip"
-OUTPUT_MODEL_PATH = "models/ppo_parking_model.zip"
-VECNORMALIZE_STATS_PATH = "models/ppo_parking_vecnormalize.pkl"
-LOG_DIR = "logs/ppo_parking/"
+SCENARIO_NAME = "go_to_goal"
+INPUT_MODEL_DIR = f"models/go_to_goal/"
+OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
+LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 
 # Actions to take
-TRAIN = True
+TRAIN = False
 EVALUATE = True
 PLOT = True
 
@@ -71,7 +72,7 @@ training_env = DummyVecEnv(
         )
     ]
 )
-training_env_norm = VecNormalize(training_env, norm_obs=True, norm_reward=True)
+# training_env_norm = VecNormalize(training_env, norm_obs=True, norm_reward=True)
 
 eval_env = DummyVecEnv(
     [
@@ -98,12 +99,17 @@ eval_env = DummyVecEnv(
 if TRAIN:
 
     if TRAIN_EXISTING_MODEL:
+        training_env_norm = VecNormalize.load(
+            INPUT_MODEL_DIR + "vecnormalize.pkl", training_env
+        )
         training_model = PPO.load(
-            INPUT_MODEL_PATH,
+            INPUT_MODEL_DIR + "model.zip",
             env=training_env_norm,
+            device="cpu",
             custom_objects=TRAINING_HYPERPARAMS,
         )
     else:
+        training_env_norm = VecNormalize(training_env, norm_obs=True, norm_reward=True)
         training_model = PPO(
             "MlpPolicy", training_env_norm, device="cpu", **TRAINING_HYPERPARAMS
         )
@@ -117,8 +123,8 @@ if TRAIN:
     print(f"Training finished in {end - start:.2f} seconds")
 
     # Save the model and VecNormalize stats
-    training_model.save(OUTPUT_MODEL_PATH)
-    training_env_norm.save(VECNORMALIZE_STATS_PATH)
+    training_model.save(OUTPUT_MODEL_DIR + "model.zip")
+    training_env_norm.save(OUTPUT_MODEL_DIR + "vecnormalize.pkl")
 
 
 # ------------------
@@ -129,10 +135,10 @@ if EVALUATE:
     print("Evaluating model...")
 
     # Load the trained model
-    eval_model = PPO.load(OUTPUT_MODEL_PATH, device="cpu")
+    eval_model = PPO.load(OUTPUT_MODEL_DIR + "model.zip", device="cpu")
 
     # Load the VecNormalize stats
-    eval_env_norm = VecNormalize.load(VECNORMALIZE_STATS_PATH, eval_env)
+    eval_env_norm = VecNormalize.load(OUTPUT_MODEL_DIR + "vecnormalize.pkl", eval_env)
     eval_env_norm.training = False  # set to eval mode
     eval_env_norm.norm_reward = False  # do not normalize rewards during evaluation
 

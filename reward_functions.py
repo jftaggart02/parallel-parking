@@ -73,20 +73,18 @@ def go_to_goal_reward(
 
     reward = 0.0
 
-    # reward proportional to distance from origin
-    distance = math.hypot(obs[0], obs[1])
-    reward -= 0.01 * distance
+    dist_to_goal = math.hypot(obs[0], obs[1])
+    reward -= 0.01 * dist_to_goal
 
     # Penalize for each timestep taken
     reward -= 0.1
 
     if goal_reached:
-        reward += 100.0  # success bonus
+        reward += 100.0
         print("Goal reached!")
 
-    # penalty for collisions
     if collision:
-        reward -= 100.0  # collision penalty
+        reward -= 100.0
         print("Collision occurred!")
 
     return reward
