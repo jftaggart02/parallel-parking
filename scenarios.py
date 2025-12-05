@@ -83,11 +83,21 @@ def standard_parking_scenario() -> EnvironmentParams:
     return env_params
 
 
-def parallel_parking_scenario() -> EnvironmentParams:
+def parallel_parking_scenario(
+    mode: Literal["easy", "standard"] = "standard",
+) -> EnvironmentParams:
     standard_car_width = 1.83
     standard_car_length = 4.57
-    parking_stall_width = 2.6
-    parking_stall_height = 7.0
+
+    if mode == "easy":
+        parking_stall_height = 7.92
+        parking_stall_width = 2.74
+    elif mode == "standard":
+        parking_stall_height = 7.0
+        parking_stall_width = 2.62
+    else:
+        raise ValueError(f"Unknown mode '{mode}' for parallel_parking_scenario")
+
     width_buffer = 0.5 * (parking_stall_width - standard_car_width)
     height_buffer = 0.5 * (parking_stall_height - standard_car_length)
     lane_width = 7.32
@@ -148,9 +158,11 @@ def standard_car(mode: Literal["parking", "highway"] = "parking") -> CarParams:
         max_accel = 1.0
         lidar_range = 15.0
     elif mode == "highway":
-        speed_range = (13.0, 31.0)
+        speed_range = (-13.0, 31.0)
         max_accel = 4.0
         lidar_range = 50.0
+    else:
+        raise ValueError(f"Unknown mode '{mode}' for standard_car")
 
     car_params = CarParams(
         length=4.57,
@@ -190,4 +202,4 @@ def visualize_scenario(car_params: CarParams, env_params: EnvironmentParams) -> 
 
 
 if __name__ == "__main__":
-    visualize_scenario(standard_car("parking"), parallel_parking_scenario())
+    visualize_scenario(standard_car("parking"), parallel_parking_scenario("standard"))
