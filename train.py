@@ -1,153 +1,157 @@
+import pickle
 import time
-import os
-from typing import Any, Callable
+from typing import Any
 
-import optuna
 from stable_baselines3 import PPO
-from stable_baselines3.common.logger import configure
-from stable_baselines3.common.vec_env import VecEnv
 from stable_baselines3.common.evaluation import evaluate_policy
+from diagnostics import plot_from_csv
+from scenarios import perpendicular_parking_scenario, standard_car, go_to_goal_scenario
+from parking_env import ParkingEnv
+from reward_functions import perpendicular_parking_reward, go_to_goal_reward
+from gymnasium import Env
+from gymnasium.wrappers import TimeLimit
+from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+from stable_baselines3.common.logger import configure
+
+# Environment params
+SCENARIO = perpendicular_parking_scenario("standard")
+CAR = standard_car("parking")
+REWARD_FCN = perpendicular_parking_reward
+TIMESTEP = 0.1
+
+# Training params
+MAX_TIME = 60.0
+MAX_EPISODE_STEPS = int(MAX_TIME / TIMESTEP)
+TRAINING_HYPERPARAMS: dict[str, Any] = {
+    "learning_rate": 0.0003,
+    "n_steps": 2048,
+    "batch_size": 64,
+    "n_epochs": 10,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.0,
+    "vf_coef": 0.5,
+    "max_grad_norm": 0.5,
+}
+TRAINING_TIMESTEPS = 1_000_000
+TRAIN_EXISTING_MODEL = False
+
+# Evaluation params
+EVAL_EPISODES = 10
+RENDER = False
+
+# Filepaths
+INPUT_MODEL_PATH = "models/ppo_parking_model.zip"
+OUTPUT_MODEL_PATH = "models/ppo_parking_model.zip"
+VECNORMALIZE_STATS_PATH = "models/ppo_parking_vecnormalize.pkl"
+LOG_DIR = "logs/ppo_parking/"
+
+# Actions to take
+TRAIN = True
+EVALUATE = True
+PLOT = True
+
+# ------------------------------
+# Create vectorized environments
+# ------------------------------
+training_env = DummyVecEnv(
+    [
+        lambda: Monitor(
+            TimeLimit(
+                ParkingEnv(
+                    env_params=SCENARIO,
+                    car_params=CAR,
+                    reward_function=REWARD_FCN,
+                    timestep=TIMESTEP,
+                ),
+                MAX_EPISODE_STEPS,
+            )
+        )
+    ]
+)
+training_env_norm = VecNormalize(training_env, norm_obs=True, norm_reward=True)
+
+eval_env = DummyVecEnv(
+    [
+        lambda: Monitor(
+            TimeLimit(
+                ParkingEnv(
+                    env_params=SCENARIO,
+                    car_params=CAR,
+                    reward_function=REWARD_FCN,
+                    timestep=TIMESTEP,
+                    render_mode="human",
+                ),
+                MAX_EPISODE_STEPS,
+            )
+        )
+    ]
+)
 
 
-def sample_hyperparams(trial: optuna.trial.Trial) -> dict[str, Any]:
-    """Sample PPO hyperparameters.
+# ---------------
+# Train the agent
+# ---------------
 
-    Args
-    ----
-        trial: optuna.trial.Trial
-            The trial to sample for.
+if TRAIN:
 
-    Returns
-    -------
-        hyperparams: dict[str, Any]
-            A dictionary of sampled hyperparameters.
-    """
-    return {
-        "batch_size": trial.suggest_categorical("batch_size", [32, 64, 128, 256, 512]),
-        "clip_range": trial.suggest_categorical("clip_range", [0.1, 0.2, 0.3]),
-        "ent_coef": trial.suggest_categorical("ent_coef", [0.0, 0.0001, 0.001, 0.01]),
-        # "gae_lambda": trial.suggest_float("gae_lambda", 0.9, 1.0),
-        # "gamma": trial.suggest_float("gamma", 0.8, 0.9997),
-        "learning_rate": trial.suggest_categorical(
-            "learning_rate", [3e-6, 3e-5, 3e-4, 3e-3]
-        ),
-        "n_epochs": trial.suggest_categorical(
-            "n_epochs", [3, 6, 9, 12, 15, 18, 21, 24, 27, 30]
-        ),
-        "n_steps": trial.suggest_categorical("n_steps", [512, 1024, 2048, 4096]),
-        # "normalize_advantage": trial.suggest_categorical(
-        #     "normalize_advantage", [True, False]
-        # ),
-        # "target_kl": trial.suggest_float("target_kl", 0.003, 0.03),
-        "vf_coef": trial.suggest_categorical("vf_coef", [0.5, 1.0]),
-    }
-
-
-def tune_hyperparams(
-    env_factory: Callable[..., VecEnv],
-    env_args: dict[str, Any] | None,
-    num_eval_episodes: int,
-    timesteps_per_trial: int,
-    num_trials: int,
-    log_base_dir: str | None,
-) -> dict[str, Any]:
-    """Tune PPO hyperparameters for the provided environment.
-
-    Args
-    ----
-        env_factory: Callable[..., VecEnv]
-            A callable that returns an vectorized environment instance.
-        env_args: dict[str, Any] | None
-            Optional arguments to pass to the env_factory.
-        num_eval_episodes: int
-            The number of evaluation episodes to run for each trial.
-        timesteps_per_trial: int
-            The number of training timesteps to run for each trial.
-        num_trials: int
-            The number of trials to run.
-        log_base_dir: str | None
-            The base directory to save logs to. If None, logging is only to stdout.
-
-    Returns:
-        The best hyperparameters found by Optuna as a dict.
-    """
-
-    def objective(trial: optuna.trial.Trial):
-
-        # Randomly sample hyperparameters for this trial
-        params = sample_hyperparams(trial)
-
-        # Create the environment and model
-        env = env_factory(**(env_args or {}))
-        model = PPO(
-            "MlpPolicy",
-            env,
-            verbose=0,
-            device="cpu",
-            **params,
+    if TRAIN_EXISTING_MODEL:
+        training_model = PPO.load(
+            INPUT_MODEL_PATH,
+            env=training_env_norm,
+            custom_objects=TRAINING_HYPERPARAMS,
+        )
+    else:
+        training_model = PPO(
+            "MlpPolicy", training_env_norm, device="cpu", **TRAINING_HYPERPARAMS
         )
 
-        # Configure logging
-        if log_base_dir is not None:
-            trial_log_dir = os.path.join(log_base_dir, f"trial_{trial.number}")
-            os.makedirs(trial_log_dir, exist_ok=True)
-            model.set_logger(configure(trial_log_dir, ["stdout", "csv"]))
-        else:
-            model.set_logger(configure(None, ["stdout"]))
+    training_model.set_logger(configure(LOG_DIR, ["stdout", "csv"]))
 
-        # Train and evaluate the model
-        model.learn(total_timesteps=timesteps_per_trial)
-        mean_reward, _ = evaluate_policy(model, env, n_eval_episodes=num_eval_episodes)
-
-        env.close()
-
-        # return value to maximize
-        print(f"Trial {trial.number} mean reward: {mean_reward}")
-        return mean_reward
-
-    study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=num_trials)
-    return study.best_trial.params
-
-
-def train_model(
-    env: VecEnv,
-    hyperparams: dict[str, Any],
-    log_dir: str,
-    model_save_path: str,
-    total_timesteps: int,
-) -> None:
-    """Train PPO on the given environment with given hyperparameters.
-
-    Args
-    ----
-        env: VecEnv
-            The environment (vectorized environment) to train on.
-        hyperparams: dict[str, Any]
-            The hyperparameters to use for training.
-        log_dir: str
-            The directory to save training logs to.
-        model_save_path: str
-            The path to save the trained model to.
-        total_timesteps: int
-            The total number of timesteps to train for.
-    """
-
-    model = PPO(
-        "MlpPolicy",
-        env,
-        verbose=1,
-        device="cpu",
-        **hyperparams,
-    )
-    model.set_logger(configure(log_dir, ["stdout", "csv"]))
-
-    print("\n===== Training PPO... =====")
+    # Train the model
     start = time.time()
-    model.learn(total_timesteps=total_timesteps)
+    training_model.learn(total_timesteps=TRAINING_TIMESTEPS)
     end = time.time()
     print(f"Training finished in {end - start:.2f} seconds")
 
-    # Save model for later use
-    model.save(model_save_path)
-    print(f"Model saved to {model_save_path}")
+    # Save the model and VecNormalize stats
+    training_model.save(OUTPUT_MODEL_PATH)
+    training_env_norm.save(VECNORMALIZE_STATS_PATH)
+
+
+# ------------------
+# Evaluate the agent
+# ------------------
+
+if EVALUATE:
+    print("Evaluating model...")
+
+    # Load the trained model
+    eval_model = PPO.load(OUTPUT_MODEL_PATH, device="cpu")
+
+    # Load the VecNormalize stats
+    eval_env_norm = VecNormalize.load(VECNORMALIZE_STATS_PATH, eval_env)
+    eval_env_norm.training = False  # set to eval mode
+    eval_env_norm.norm_reward = False  # do not normalize rewards during evaluation
+
+    # Evaluate the model
+    mean_reward, std_reward = evaluate_policy(
+        eval_model,
+        env=eval_env_norm,
+        n_eval_episodes=EVAL_EPISODES,
+        render=RENDER,
+    )
+
+    print(f"Mean reward over {EVAL_EPISODES} episodes: {mean_reward} +/- {std_reward}")
+
+
+# ------------
+# Plot results
+# ------------
+
+if PLOT:
+    plot_from_csv(
+        LOG_DIR + "/progress.csv",
+    )
