@@ -7,43 +7,6 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.logger import configure
 from stable_baselines3.common.vec_env import VecEnv
 from stable_baselines3.common.evaluation import evaluate_policy
-from gymnasium import Env
-from gymnasium.wrappers import TimeLimit
-from stable_baselines3.common.monitor import Monitor
-from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
-
-
-def make_vec_env(
-    env_cls: type[Env],
-    env_kwargs: dict[str, Any] | None = None,
-    max_episode_steps: int | None = None,
-) -> VecEnv:
-    """Make a training environment with:
-    - Monitor wrapper for episode statistics
-    - TimeLimit wrapper for maximum episode steps
-    - VecNormalize wrapper for observation and reward normalization
-
-    Notes
-    -----
-    - This creates a single-process vector env (`DummyVecEnv`) containing one env.
-    - `env_kwargs` are forwarded to the environment constructor.
-    """
-    env_kwargs = dict(env_kwargs or {})
-
-    def make_env():
-        env = env_cls(**env_kwargs)
-        if max_episode_steps is not None:
-            env = TimeLimit(env, max_episode_steps=max_episode_steps)
-        env = Monitor(env)
-        return env
-
-    # Single-process vectorized env (works reliably for rendering and debugging)
-    vec_env = DummyVecEnv([make_env])
-
-    # Normalize observations and rewards for stable training
-    norm_vec_env = VecNormalize(vec_env, norm_obs=True, norm_reward=True)
-
-    return norm_vec_env
 
 
 def sample_hyperparams(trial: optuna.trial.Trial) -> dict[str, Any]:
@@ -188,49 +151,3 @@ def train_model(
     # Save model for later use
     model.save(model_save_path)
     print(f"Model saved to {model_save_path}")
-
-
-def visualize_trained_model(
-    env: VecEnv, model_path: str, step: bool = False, debug: bool = False
-) -> None:
-    """Visualize a trained PPO model in the given environment.
-
-    Args
-    ----
-        env: VecEnv
-            The environment to visualize the model in.
-        model_path: str
-            The path to the trained model.
-        step: bool
-            If True, wait for user input between each step.
-        debug: bool
-            If True, print debug information during visualization.
-    """
-
-    model = PPO.load(model_path, env=env, device="cpu")
-
-    obs, _ = env.reset()
-    done = False
-    env.render()
-
-    input("Press Enter to start visualization...")
-
-    reward_total = 0.0
-
-    timestep = 0
-    while not done:
-        action, _ = model.predict(obs, deterministic=True)
-        obs, reward, terminated, truncated, _ = env.step(action)
-        done = terminated or truncated
-        reward_total += float(reward)
-        if step:
-            input("Press Enter for next step...")
-        if debug:
-            print(f"Current timestep: {timestep}")
-            print(f"action: {action}, obs: {obs}, reward: {reward}, done: {done}")
-        env.render()
-        timestep += 1
-
-    print(f"Total episode reward: {reward_total}")
-
-    input("Press Enter to exit visualization...")
