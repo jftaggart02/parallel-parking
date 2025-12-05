@@ -110,7 +110,7 @@ def sample_initial_pose(
     np_random: np.random.Generator,
     initial_position_bounds: Polygon | None,
     initial_orientation_bounds: tuple[float, float] | None,
-    num_tries: int = 1000,
+    num_tries: int = 10_000,
 ) -> np.ndarray:
     """Sample a valid initial pose for the car within the environment boundaries and not colliding with obstacles.
 
@@ -144,14 +144,19 @@ def sample_initial_pose(
 
     state = np.zeros(5, dtype=np.float32)
 
-    minx, miny, maxx, maxy = env_boundary.bounds
-    for _ in range(num_tries):
+    minx, miny, maxx, maxy = (
+        initial_position_bounds.bounds
+        if initial_position_bounds is not None
+        else env_boundary.bounds
+    )
+    for i in range(num_tries):
         x = np_random.uniform(minx, maxx)
         y = np_random.uniform(miny, maxy)
-        if initial_orientation_bounds is None:
-            theta = np_random.uniform(-math.pi, math.pi)
-        else:
-            theta = np_random.uniform(*initial_orientation_bounds)
+        theta = (
+            np_random.uniform(*initial_orientation_bounds)
+            if initial_orientation_bounds is not None
+            else np_random.uniform(-math.pi, math.pi)
+        )
         car_polygon = get_car_polygon(
             x=x,
             y=y,
@@ -161,25 +166,21 @@ def sample_initial_pose(
             rear_axle_offset=rear_axle_offset,
         )
 
-        if initial_position_bounds is None:
+        if detect_collision(car_polygon, obstacles, env_boundary):
+            continue
 
-            if not detect_collision(car_polygon, obstacles, env_boundary):
-                state[0] = x
-                state[1] = y
-                state[2] = theta
-                found_valid_pose = True
-                break
+        if (
+            initial_position_bounds is not None
+            and not initial_position_bounds.contains(car_polygon)
+        ):
+            continue
 
-        else:
-
-            if not detect_collision(
-                car_polygon, obstacles, env_boundary
-            ) and initial_position_bounds.contains(car_polygon):
-                state[0] = x
-                state[1] = y
-                state[2] = theta
-                found_valid_pose = True
-                break
+        state[0] = x
+        state[1] = y
+        state[2] = theta
+        found_valid_pose = True
+        print(f"Found valid initial pose after {i+1} tries.")
+        break
 
     if not found_valid_pose:
         raise RuntimeError(
