@@ -145,8 +145,12 @@ class ParkingEnv(gym.Env):
         )
         self.action_space = gym.spaces.Box(
             shape=(2,),
-            low=np.array([-car_params.max_accel, -car_params.max_steering_rate]),
-            high=np.array([car_params.max_accel, car_params.max_steering_rate]),
+            low=np.array(
+                [-car_params.max_accel, -car_params.max_steering_rate], dtype=np.float32
+            ),
+            high=np.array(
+                [car_params.max_accel, car_params.max_steering_rate], dtype=np.float32
+            ),
             dtype=np.float32,
         )
 
