@@ -270,6 +270,17 @@ class ParkingEnv(gym.Env):
                 Additional information about the environment
         """
 
+        # Clip actions to valid ranges
+        action_clipped = np.zeros_like(action)
+        action_clipped[0] = np.clip(
+            action[0], -self._car_params.max_accel, self._car_params.max_accel
+        )
+        action_clipped[1] = np.clip(
+            action[1],
+            -self._car_params.max_steering_rate,
+            self._car_params.max_steering_rate,
+        )
+
         # First, update the state using a simple kinematic bicycle model
         self._state = compute_state_update(
             state=self._state,
@@ -278,7 +289,7 @@ class ParkingEnv(gym.Env):
                 - self._car_params.front_axle_offset
                 - self._car_params.rear_axle_offset
             ),
-            action=action,
+            action=action_clipped,
             timestep=self._timestep,
             speed_range=self._car_params.speed_range,
             max_steering_angle=self._car_params.max_steering_angle,
@@ -316,7 +327,7 @@ class ParkingEnv(gym.Env):
         # Calculate the reward
         reward = self._reward_function(
             obs,
-            action,
+            action_clipped,
             goal_reached,
             collision,
         )

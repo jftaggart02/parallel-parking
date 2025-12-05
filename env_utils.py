@@ -9,7 +9,7 @@ from geom_utils import (
     compute_car_center,
     closest_intersection_distance,
 )
-from utils import normalize_angle, clamp
+from utils import normalize_angle
 
 
 # Dataclasses
@@ -229,10 +229,10 @@ def compute_state_update(
     # Update state
     next_state = state + state_derivative * timestep
 
-    # Clamp values and wrap angles
+    # Clip values and wrap angles
     next_state[2] = normalize_angle(next_state[2])
-    next_state[3] = clamp(next_state[3], speed_range[0], speed_range[1])
-    next_state[4] = clamp(next_state[4], -max_steering_angle, max_steering_angle)
+    next_state[3] = np.clip(next_state[3], speed_range[0], speed_range[1])
+    next_state[4] = np.clip(next_state[4], -max_steering_angle, max_steering_angle)
 
     return next_state
 
