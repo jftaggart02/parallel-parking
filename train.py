@@ -10,49 +10,40 @@ from stable_baselines3.common.evaluation import evaluate_policy
 from gymnasium import Env
 from gymnasium.wrappers import TimeLimit
 from stable_baselines3.common.monitor import Monitor
-from stable_baselines3.common.vec_env import SubprocVecEnv
-import gymnasium as gym
+from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 
 
-def make_training_env(
+def make_vec_env(
     env_cls: type[Env],
     env_kwargs: dict[str, Any] | None = None,
-    num_envs: int = 8,
     max_episode_steps: int | None = None,
-) -> SubprocVecEnv:
+) -> VecEnv:
     """Make a training environment with:
-    - SubprocVecEnv for parallel environments
     - Monitor wrapper for episode statistics
     - TimeLimit wrapper for maximum episode steps
+    - VecNormalize wrapper for observation and reward normalization
 
-    Args
-    ----
-        env_cls: type[Env]
-            The environment class to instantiate.
-        env_kwargs: dict[str, Any] | None
-            Keyword arguments passed to the environment constructor
-        num_envs: int
-            Number of parallel environment instances
-        max_episode_steps: int | None
-            Maximum number of steps per episode. If None, no limit is applied.
-
-    Returns
-    -------
-        SubprocVecEnv
-            The vectorized environment instance
+    Notes
+    -----
+    - This creates a single-process vector env (`DummyVecEnv`) containing one env.
+    - `env_kwargs` are forwarded to the environment constructor.
     """
+    env_kwargs = dict(env_kwargs or {})
 
-    def make_env() -> gym.Env:
+    def make_env():
+        env = env_cls(**env_kwargs)
         if max_episode_steps is not None:
-            return Monitor(
-                TimeLimit(
-                    env_cls(**(env_kwargs or {})), max_episode_steps=max_episode_steps
-                )
-            )
-        else:
-            return Monitor(env_cls(**(env_kwargs or {})))
+            env = TimeLimit(env, max_episode_steps=max_episode_steps)
+        env = Monitor(env)
+        return env
 
-    return SubprocVecEnv([make_env for _ in range(num_envs)])
+    # Single-process vectorized env (works reliably for rendering and debugging)
+    vec_env = DummyVecEnv([make_env])
+
+    # Normalize observations and rewards for stable training
+    norm_vec_env = VecNormalize(vec_env, norm_obs=True, norm_reward=True)
+
+    return norm_vec_env
 
 
 def sample_hyperparams(trial: optuna.trial.Trial) -> dict[str, Any]:
@@ -200,13 +191,13 @@ def train_model(
 
 
 def visualize_trained_model(
-    env: Env, model_path: str, step: bool = False, debug: bool = False
+    env: VecEnv, model_path: str, step: bool = False, debug: bool = False
 ) -> None:
     """Visualize a trained PPO model in the given environment.
 
     Args
     ----
-        env: Env
+        env: VecEnv
             The environment to visualize the model in.
         model_path: str
             The path to the trained model.
@@ -226,6 +217,7 @@ def visualize_trained_model(
 
     reward_total = 0.0
 
+    timestep = 0
     while not done:
         action, _ = model.predict(obs, deterministic=True)
         obs, reward, terminated, truncated, _ = env.step(action)
@@ -233,9 +225,11 @@ def visualize_trained_model(
         reward_total += float(reward)
         if step:
             input("Press Enter for next step...")
-            if debug:
-                print(f"action: {action}, obs: {obs}, reward: {reward}, done: {done}")
+        if debug:
+            print(f"Current timestep: {timestep}")
+            print(f"action: {action}, obs: {obs}, reward: {reward}, done: {done}")
         env.render()
+        timestep += 1
 
     print(f"Total episode reward: {reward_total}")
 

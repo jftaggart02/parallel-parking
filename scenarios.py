@@ -50,12 +50,12 @@ def go_to_goal_scenario() -> EnvironmentParams:
     env_params = EnvironmentParams(
         env_width=30,
         env_height=30,
-        desired_position=Point(25, 25),
+        desired_position=Point(20, 20),
         desired_orientation=0.0,
         obstacles=[],
-        pos_tolerance=0.1,
-        orient_tolerance=math.radians(5),
-        initial_position_bounds=make_rectangle(Point(0, 0), Point(5, 5)),
+        pos_tolerance=5.0,
+        orient_tolerance=math.radians(180.0),
+        initial_position_bounds=make_rectangle(Point(0, 0), Point(6, 6)),
         initial_orientation_bounds=(math.radians(0), math.radians(0)),
     )
 
