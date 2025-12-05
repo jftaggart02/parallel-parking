@@ -81,6 +81,8 @@ class EnvironmentParams:
             Position tolerance for successful parking (meters)
         orient_tolerance: float
             Orientation tolerance for successful parking (radians)
+        veloc_tolerance: float
+            Velocity tolerance for successful parking (meters/second)
         initial_position_bounds: Polygon | None
             If given, ensures the car begins an episode within this region.
         initial_orientation_bounds: tuple[float, float] | None
@@ -94,6 +96,7 @@ class EnvironmentParams:
     obstacles: list[Polygon]
     pos_tolerance: float
     orient_tolerance: float
+    veloc_tolerance: float
     initial_position_bounds: Polygon | None = None
     initial_orientation_bounds: tuple[float, float] | None = None
 

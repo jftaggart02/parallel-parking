@@ -1,6 +1,7 @@
 import math
 from typing import Callable
 
+import numpy as np
 from parking_env import CarParams, EnvironmentParams, ParkingEnv
 from shapely.geometry import Point
 from geom_utils import make_rectangle
@@ -38,6 +39,7 @@ def standard_parking_scenario() -> EnvironmentParams:
         obstacles=obstacles,
         pos_tolerance=0.1,
         orient_tolerance=math.radians(5),
+        veloc_tolerance=0.1,
         initial_position_bounds=make_rectangle(
             Point(0, 0), Point(env_width - parking_stall_height, 20)
         ),
@@ -55,6 +57,7 @@ def go_to_goal_scenario() -> EnvironmentParams:
         obstacles=[],
         pos_tolerance=5.0,
         orient_tolerance=math.radians(180.0),
+        veloc_tolerance=np.inf,
         initial_position_bounds=make_rectangle(Point(0, 0), Point(6, 6)),
         initial_orientation_bounds=(math.radians(0), math.radians(0)),
     )

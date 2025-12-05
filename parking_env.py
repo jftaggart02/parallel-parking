@@ -36,7 +36,7 @@ class ParkingEnv(gym.Env):
         self,
         car_params: CarParams,
         env_params: EnvironmentParams,
-        reward_function: Callable[[np.ndarray, bool, bool], float],
+        reward_function: Callable[[np.ndarray, np.ndarray, bool, bool], float],
         timestep: float,
         render_mode: str | None = None,
         render_in_original_frame: bool = True,
@@ -51,8 +51,8 @@ class ParkingEnv(gym.Env):
                 Physical and dynamic parameters of the car
             env_params: EnvironmentParams
                 Parameters defining the environment
-            reward_function: Callable[[np.ndarray, bool, bool], float]
-                A function that computes the reward given the current observation, whether the car is within tolerance, and whether a collision has occurred.
+            reward_function: Callable[[np.ndarray, np.ndarray, bool, bool], float]
+                A function that computes the reward given the current observation, the action taken, whether the car has reached the goal, and whether a collision has occurred.
             timestep: float
                 Time duration of each simulation step (seconds)
             render_mode: str | None
@@ -71,6 +71,7 @@ class ParkingEnv(gym.Env):
         self._car_params = car_params
         self._pos_tolerance = env_params.pos_tolerance
         self._orient_tolerance = env_params.orient_tolerance
+        self._veloc_tolerance = env_params.veloc_tolerance
         self._desired_position = env_params.desired_position
         self._desired_orientation = env_params.desired_orientation
         self._reward_function = reward_function
@@ -306,20 +307,22 @@ class ParkingEnv(gym.Env):
 
         # Next, check if the car is within the position and orientation tolerances
         obs = self._get_obs()
-        within_tolerance = (
+        goal_reached = (
             math.hypot(obs[0], obs[1]) <= self._pos_tolerance
             and abs(normalize_angle(obs[2])) <= self._orient_tolerance
+            and abs(obs[3]) <= self._veloc_tolerance
         )
 
         # Calculate the reward
         reward = self._reward_function(
             obs,
-            within_tolerance,
+            action,
+            goal_reached,
             collision,
         )
 
         # Determine if the episode has terminated
-        terminated = within_tolerance or collision
+        terminated = goal_reached or collision
         truncated = False
 
         return obs, reward, terminated, truncated, self._get_info()

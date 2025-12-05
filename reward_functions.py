@@ -5,16 +5,18 @@ from utils import normalize_angle
 
 
 def standard_parking_reward(
-    obs: np.ndarray, within_tolerance: bool, collision: bool
+    obs: np.ndarray, action: np.ndarray, goal_reached: bool, collision: bool
 ) -> float:
-    """Calculate the reward based on the current observation.
+    """Calculate the reward.
 
     Args
     ----
         obs: np.ndarray
             The current observation of the environment
-        within_tolerance: bool
-            Whether the car is within the position and orientation tolerances
+        action: np.ndarray
+            The action taken by the agent
+        goal_reached: bool
+            Whether the car has reached the goal
         collision: bool
             Whether a collision has occurred
 
@@ -37,7 +39,7 @@ def standard_parking_reward(
     reward += -1.0
 
     # Bonus for being within tolerances
-    if within_tolerance:
+    if goal_reached:
         reward += 100.0  # success bonus
 
     # penalty for collisions
@@ -48,16 +50,18 @@ def standard_parking_reward(
 
 
 def go_to_goal_reward(
-    obs: np.ndarray, within_tolerance: bool, collision: bool
+    obs: np.ndarray, action: np.ndarray, goal_reached: bool, collision: bool
 ) -> float:
-    """Calculate the reward based on the current observation.
+    """Calculate the reward.
 
     Args
     ----
         obs: np.ndarray
             The current observation of the environment
-        within_tolerance: bool
-            Whether the car is within the position and orientation tolerances
+        action: np.ndarray
+            The action taken by the agent
+        goal_reached: bool
+            Whether the car has reached the goal
         collision: bool
             Whether a collision has occurred
 
@@ -76,7 +80,7 @@ def go_to_goal_reward(
     # Penalize for each timestep taken
     reward -= 0.1
 
-    if within_tolerance:
+    if goal_reached:
         reward += 100.0  # success bonus
         print("Goal reached!")
 
