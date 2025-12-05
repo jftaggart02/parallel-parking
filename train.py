@@ -16,9 +16,9 @@ from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
 from stable_baselines3.common.logger import configure
 
 # Environment params
-SCENARIO = go_to_goal_scenario()
+SCENARIO = perpendicular_parking_scenario("easy")
 CAR = standard_car("parking")
-REWARD_FCN = go_to_goal_reward
+REWARD_FCN = perpendicular_parking_reward
 TIMESTEP = 0.1  # seconds
 
 # Training params
@@ -32,20 +32,20 @@ TRAINING_HYPERPARAMS: dict[str, Any] = {
     "gamma": 0.99,
     "gae_lambda": 0.95,
     "clip_range": 0.2,
-    "ent_coef": 0.0,
+    "ent_coef": 0.1,
     "vf_coef": 0.5,
     "max_grad_norm": 0.5,
 }
 TRAINING_TIMESTEPS = 50_000
-TRAIN_EXISTING_MODEL = True
+TRAIN_EXISTING_MODEL = False
 
 # Evaluation params
 EVAL_EPISODES = 1
 RENDER = True
 
 # Filepaths
-SCENARIO_NAME = "go_to_goal"
-INPUT_MODEL_DIR = f"models/go_to_goal/"
+SCENARIO_NAME = "perp_parking/phase_1"
+INPUT_MODEL_DIR = f"models/perp_parking/phase_1/"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 

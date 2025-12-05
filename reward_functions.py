@@ -25,26 +25,22 @@ def perpendicular_parking_reward(
         reward: float
             The calculated reward
     """
+
     reward = 0.0
 
-    # penalize proportional to distance from origin
-    distance = math.hypot(obs[0], obs[1])
-    reward += -distance
-
-    # penalize proportional to difference between heading and x axis
-    orient_diff = abs(normalize_angle(obs[2]))
-    reward += -orient_diff
+    dist_to_goal = math.hypot(obs[0], obs[1])
+    reward -= 0.01 * dist_to_goal
 
     # Penalize for each timestep taken
-    reward += -1.0
+    reward -= 0.1
 
-    # Bonus for being within tolerances
     if goal_reached:
-        reward += 100.0  # success bonus
+        reward += 100.0
+        print("Goal reached!")
 
-    # penalty for collisions
     if collision:
-        reward += -100.0  # collision penalty
+        reward -= 100.0
+        print("Collision occurred!")
 
     return reward
 
