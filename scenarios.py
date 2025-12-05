@@ -1,10 +1,10 @@
 import math
-from typing import Callable
+from typing import Callable, Literal
 
 import numpy as np
 from parking_env import CarParams, EnvironmentParams, ParkingEnv
 from shapely.geometry import Point
-from geom_utils import make_rectangle
+from geom_utils import make_rectangle, get_car_polygon
 from reward_functions import standard_parking_reward
 
 
@@ -12,37 +12,55 @@ from reward_functions import standard_parking_reward
 
 
 def standard_parking_scenario() -> EnvironmentParams:
-    env_width = 20.0
-    env_height = 20.0
-    parking_stall_width = 5.0
-    parking_stall_height = 8.0
+    standard_car_width = 1.83
+    standard_car_length = 4.57
+    parking_stall_width = 2.6
+    parking_stall_height = 5.5
+    width_buffer = 0.5 * (parking_stall_width - standard_car_width)
+    height_buffer = 0.5 * (parking_stall_height - standard_car_length)
+    lane_width = 7.32
+
+    env_width = 2 * parking_stall_height + lane_width
+    env_height = 9 * parking_stall_width
 
     obstacles = [
         make_rectangle(
-            Point(env_width - parking_stall_height, 0),
-            Point(env_width, (env_height - parking_stall_width) / 2),
+            Point(0, 0),
+            Point(parking_stall_height - height_buffer, env_height),
+        ),
+        make_rectangle(
+            Point(parking_stall_height + lane_width + height_buffer, 0),
+            Point(env_width, 4 * parking_stall_width - width_buffer),
         ),
         make_rectangle(
             Point(
-                env_width - parking_stall_height,
-                env_height - (env_height - parking_stall_width) / 2,
+                parking_stall_height + lane_width + height_buffer,
+                5 * parking_stall_width + width_buffer,
             ),
             Point(env_width, env_height),
         ),
     ]
 
     env_params = EnvironmentParams(
-        env_width=20,
-        env_height=20,
-        desired_position=Point(16, 10),
+        env_width=env_width,
+        env_height=env_height,
+        desired_position=Point(
+            parking_stall_height + lane_width + parking_stall_height / 2,
+            4.5 * parking_stall_width,
+        ),
         desired_orientation=0.0,
         obstacles=obstacles,
         pos_tolerance=0.1,
         orient_tolerance=math.radians(5),
         veloc_tolerance=0.1,
         initial_position_bounds=make_rectangle(
-            Point(0, 0), Point(env_width - parking_stall_height, 20)
+            Point(parking_stall_height, 0),
+            Point(
+                env_width - parking_stall_height,
+                4 * parking_stall_width - width_buffer,
+            ),
         ),
+        initial_orientation_bounds=(math.radians(90), math.radians(90)),
     )
 
     return env_params
@@ -68,20 +86,30 @@ def go_to_goal_scenario() -> EnvironmentParams:
 # Pre-made Vehicles
 
 
-def standard_car() -> CarParams:
+def standard_car(mode: Literal["parking", "highway"] = "parking") -> CarParams:
+
+    if mode == "parking":
+        speed_range = (-2.25, 4.5)
+        max_accel = 1.0
+        lidar_range = 15.0
+    elif mode == "highway":
+        speed_range = (13.0, 31.0)
+        max_accel = 4.0
+        lidar_range = 50.0
+
     car_params = CarParams(
-        length=4.5,
-        width=1.7,
-        front_axle_offset=1.75,
-        rear_axle_offset=1.75,
-        speed_range=(-4.5, 6.7),
-        max_accel=1.0,
-        max_steering_angle=math.radians(45),
-        max_steering_rate=math.radians(45),
-        lidar_range=15.0,
+        length=4.57,
+        width=1.83,
+        front_axle_offset=1.5,
+        rear_axle_offset=1.5,
+        speed_range=speed_range,
+        max_accel=max_accel,
+        max_steering_angle=math.radians(40),
+        max_steering_rate=math.radians(40),
+        lidar_range=lidar_range,
         num_lidar_meas=10,
         wheel_radius=0.3,
-        wheel_thickness=0.2,
+        wheel_thickness=0.22,
     )
     return car_params
 
@@ -111,4 +139,4 @@ def visualize_scenario(
 
 
 if __name__ == "__main__":
-    visualize_scenario(standard_car, go_to_goal_scenario)
+    visualize_scenario(standard_car, standard_parking_scenario)
