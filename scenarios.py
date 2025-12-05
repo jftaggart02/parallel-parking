@@ -83,6 +83,61 @@ def standard_parking_scenario() -> EnvironmentParams:
     return env_params
 
 
+def parallel_parking_scenario() -> EnvironmentParams:
+    standard_car_width = 1.83
+    standard_car_length = 4.57
+    parking_stall_width = 2.6
+    parking_stall_height = 7.0
+    width_buffer = 0.5 * (parking_stall_width - standard_car_width)
+    height_buffer = 0.5 * (parking_stall_height - standard_car_length)
+    lane_width = 7.32
+
+    env_width = 2 * parking_stall_width + lane_width
+    env_height = 5 * parking_stall_height
+
+    obstacles = [
+        make_rectangle(
+            Point(0, 0),
+            Point(parking_stall_width - width_buffer, env_height),
+        ),
+        make_rectangle(
+            Point(parking_stall_width + lane_width + width_buffer, 0),
+            Point(env_width, 2 * parking_stall_height - height_buffer),
+        ),
+        make_rectangle(
+            Point(
+                parking_stall_width + lane_width + width_buffer,
+                3 * parking_stall_height + height_buffer,
+            ),
+            Point(env_width, env_height),
+        ),
+    ]
+
+    env_params = EnvironmentParams(
+        env_width=env_width,
+        env_height=env_height,
+        desired_position=Point(
+            parking_stall_width + lane_width + parking_stall_width / 2,
+            2.5 * parking_stall_height,
+        ),
+        desired_orientation=math.radians(90),
+        obstacles=obstacles,
+        pos_tolerance=0.1,
+        orient_tolerance=math.radians(5),
+        veloc_tolerance=0.1,
+        initial_position_bounds=make_rectangle(
+            Point(parking_stall_width, 0),
+            Point(
+                env_width - parking_stall_width,
+                2 * parking_stall_height - height_buffer,
+            ),
+        ),
+        initial_orientation_bounds=(math.radians(90), math.radians(90)),
+    )
+
+    return env_params
+
+
 # Pre-made Vehicles
 
 
@@ -135,4 +190,4 @@ def visualize_scenario(car_params: CarParams, env_params: EnvironmentParams) -> 
 
 
 if __name__ == "__main__":
-    visualize_scenario(standard_car("parking"), go_to_goal_scenario())
+    visualize_scenario(standard_car("parking"), parallel_parking_scenario())
