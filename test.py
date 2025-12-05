@@ -37,16 +37,17 @@ def test_reset_and_render() -> None:
 
 
 def test_driving() -> None:
-    car_params = standard_car()
-    env_params = standard_parking_scenario()
+    car_params = standard_car("parking")
+    env_params = standard_parking_scenario("standard")
     env = ParkingEnv(
         env_params=env_params,
         car_params=car_params,
-        reward_function=standard_parking_reward,
+        reward_function=standard_parking_reward,  # Doesn't matter
         timestep=0.1,
         render_mode="human",
         render_in_original_frame=True,
         show_lidar_rays=True,
+        show_initial_position_bounds=True,
     )
     obs, info = env.reset()
     done = False
@@ -58,9 +59,9 @@ def test_driving() -> None:
     while not done:
         print(f"Current Time: {current_time:.2f} seconds")
         if current_time < 3.0:
-            action = np.array([0.5, math.radians(10.0)])
+            action = np.array([10.0, math.radians(0.0)])
         elif current_time < 7.0:
-            action = np.array([-1.0, math.radians(-10.0)])
+            action = np.array([-10.0, math.radians(-10.0)])
         elif current_time > 10.0:
             break
         else:
