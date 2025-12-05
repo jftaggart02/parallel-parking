@@ -4,7 +4,7 @@ import numpy as np
 from utils import normalize_angle
 
 
-def standard_parking_reward(
+def perpendicular_parking_reward(
     obs: np.ndarray, action: np.ndarray, goal_reached: bool, collision: bool
 ) -> float:
     """Calculate the reward.

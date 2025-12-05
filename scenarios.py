@@ -1,11 +1,11 @@
 import math
-from typing import Callable, Literal
+from typing import Literal
 
 import numpy as np
 from parking_env import CarParams, EnvironmentParams, ParkingEnv
 from shapely.geometry import Point
-from geom_utils import make_rectangle, get_car_polygon
-from reward_functions import standard_parking_reward
+from geom_utils import make_rectangle
+from reward_functions import perpendicular_parking_reward
 
 
 # Pre-made Scenarios
@@ -197,7 +197,7 @@ def visualize_scenario(car_params: CarParams, env_params: EnvironmentParams) -> 
     env = ParkingEnv(
         car_params=car_params,
         env_params=env_params,
-        reward_function=standard_parking_reward,  # doesn't matter
+        reward_function=perpendicular_parking_reward,  # doesn't matter
         timestep=0.1,  # doesn't matter
         render_mode="human",
         render_in_original_frame=True,
