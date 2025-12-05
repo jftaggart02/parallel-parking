@@ -149,7 +149,7 @@ def sample_initial_pose(
         if initial_position_bounds is not None
         else env_boundary.bounds
     )
-    for i in range(num_tries):
+    for _ in range(num_tries):
         x = np_random.uniform(minx, maxx)
         y = np_random.uniform(miny, maxy)
         theta = (
@@ -179,7 +179,6 @@ def sample_initial_pose(
         state[1] = y
         state[2] = theta
         found_valid_pose = True
-        print(f"Found valid initial pose after {i+1} tries.")
         break
 
     if not found_valid_pose:
