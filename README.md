@@ -29,3 +29,17 @@ pip install -r requirements.txt
 
 Configure the parameters as desired in `train.py` and run the script! Also, feel free to add your own custom reward functions and scenarios!
 
+To view a visualization of the trained perpendicular parking agent as well as a diagnostic plot of the training run, ensure the following parameters are set in `train.py`:
+```python
+EVAL_EPISODES = 5
+RENDER = True
+
+SCENARIO_NAME = "perp_parking/phase_5/"
+
+TRAIN = False
+EVALUATE = True
+PLOT = True
+```
+
+And then run `train.py`.
+

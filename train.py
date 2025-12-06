@@ -37,10 +37,10 @@ TRAINING_HYPERPARAMS: dict[str, Any] = {
     "max_grad_norm": 0.5,
 }
 TRAINING_TIMESTEPS = 100_000
-TRAIN_EXISTING_MODEL = True
+TRAIN_EXISTING_MODEL = False
 
 # Evaluation params
-EVAL_EPISODES = 1
+EVAL_EPISODES = 5
 RENDER = True
 
 # Filepaths
@@ -49,13 +49,10 @@ INPUT_MODEL_DIR = f"models/perp_parking/phase_4/"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 
-# Actions to take
+# Functions to perform
 TRAIN = False
-EVALUATE = False
-PLOT = False
-# TRAIN = True
 EVALUATE = True
-# PLOT = True
+PLOT = True
 
 # ------------------------------
 # Create vectorized environments
