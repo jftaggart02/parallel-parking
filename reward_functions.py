@@ -7,7 +7,7 @@ from utils import normalize_angle
 def perpendicular_parking_reward(
     obs: np.ndarray, action: np.ndarray, goal_reached: bool, collision: bool
 ) -> float:
-    """Calculate the reward.
+    """Calculate the reward for the perpendicular parking scenario.
 
     Args
     ----
@@ -34,10 +34,11 @@ def perpendicular_parking_reward(
     elif goal_reached:
         reward += 100.0
 
+        # Penalize for difference from desired orientation
         reward -= abs(normalize_angle(obs[2])) * 50.0
 
+        # Penalize for speed
         speed_mag = abs(obs[3])
-        print(f"Speed magnitude at goal: {speed_mag}")
         if speed_mag > 0.1:
             reward -= (speed_mag) * 10.0
 
@@ -49,7 +50,7 @@ def perpendicular_parking_reward(
 def go_to_goal_reward(
     obs: np.ndarray, action: np.ndarray, goal_reached: bool, collision: bool
 ) -> float:
-    """Calculate the reward.
+    """Calculate the reward for the go to goal scenario.
 
     Args
     ----
@@ -70,10 +71,11 @@ def go_to_goal_reward(
 
     reward = 0.0
 
+    # Penalize based on distance to goal
     dist_to_goal = math.hypot(obs[0], obs[1])
     reward -= 0.01 * dist_to_goal
 
-    # Penalize for each timestep taken
+    # Penalize for each timestep taken to encourage getting to goal faster
     reward -= 0.1
 
     if goal_reached:
