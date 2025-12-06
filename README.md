@@ -9,6 +9,7 @@ Main files/directories of interest:
 - `train.py`: A script for training, evaluating, and plotting training statistics.
 - `training_logs`: A directory containing CSV logs with PPO diagnostic data.
 - `models`: A directory containing trained models and VecNormalize statistics for each model.
+- `final_project_demo.mp4`: A video demonstrating a trained perpendicular parking agent.
 
 ## Installation
 
