@@ -44,7 +44,7 @@ EVAL_EPISODES = 5
 RENDER = True
 
 # Filepaths
-SCENARIO_NAME = "perp_parking/phase_5/"
+SCENARIO_NAME = "perp_parking/phase_5"
 INPUT_MODEL_DIR = f"models/perp_parking/phase_4/"
 OUTPUT_MODEL_DIR = f"models/{SCENARIO_NAME}/"
 LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
@@ -52,7 +52,7 @@ LOG_DIR = f"training_logs/{SCENARIO_NAME}/"
 # Functions to perform
 TRAIN = False
 EVALUATE = True
-PLOT = True
+PLOT = False
 
 # ------------------------------
 # Create vectorized environments
