@@ -6,7 +6,7 @@ Main files/directories of interest:
 - `parking_env.py`: A custom Gymnasium environment for training a car to park.
 - `scenarios.py`: Contains pre-built scenarios including parallel parking, perpendicular parking, and a simple go to goal.
 - `reward_functions.py`: Contains reward functions tailored to different scenarios.
-- `main.py`: A script for training, evaluating, and plotting training statistics.
+- `train.py`: A script for training, evaluating, and plotting training statistics.
 - `training_logs`: Contains CSV logs with PPO diagnostic data.
 - `models`: Contains trained models and VecNormalize statistics for each model.
 
@@ -27,5 +27,5 @@ pip install -r requirements.txt
 
 ## Usage
 
-Configure the parameters as desired in `main.py` and run the script! Also, feel free to add your own custom reward functions and scenarios!
+Configure the parameters as desired in `train.py` and run the script! Also, feel free to add your own custom reward functions and scenarios!
 
