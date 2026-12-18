@@ -15,7 +15,7 @@ Main files/directories of interest:
 
 First, clone the repo:
 ```
-git clone https://gitlab.com/jftaggart02/parallel-parking.git
+git clone https://github.com/jftaggart02/parallel-parking.git
 cd parallel-parking
 ```
 
